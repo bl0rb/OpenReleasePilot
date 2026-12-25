@@ -58,8 +58,7 @@ impl Summary {
 pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let summary = summary(app);
     TrayIconBuilder::with_id(ID)
-        .icon(tauri::include_image!("icons/tray.png"))
-        .icon_as_template(true)
+        .icon_templated(tauri::include_image!("icons/tray.png"))
         .show_menu_on_left_click(true)
         .menu(&menu(app, &summary)?)
         .on_menu_event(|app, event| clicked(app, event.id().as_ref()))
