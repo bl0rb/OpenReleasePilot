@@ -237,7 +237,6 @@ struct Scope<'a> {
     repo: &'a str,
     branch: &'a str,
     private: bool,
-    website: bool,
     /// Fixes are offered: admin, not archived.
     can_fix: bool,
     why_not: Option<&'static str>,
@@ -271,10 +270,9 @@ fn check(id: &'static str, title: impl Into<String>, level: Level, detail: impl 
 
 /// Reads the security state of `repo`. Errors only when the repository itself cannot be read;
 /// every other part that cannot be read becomes a check with level `Unknown`.
-/// `website`: it is the website's own repository, whose upload pushes to it.
-pub fn check_repo(repo: &str, website: bool, now: u64) -> Result<Report> {
+pub fn check_repo(repo: &str, now: u64) -> Result<Report> {
     if let Some(p) = crate::gitlab::project(repo) {
-        return gitlab_check(&p, website, now);
+        return gitlab_check(&p, now);
     }
     let info = match read(&format!("repos/{repo}")) {
         Read::Found(info) => info,
@@ -296,7 +294,7 @@ pub fn check_repo(repo: &str, website: bool, now: u64) -> Result<Report> {
     } else {
         None
     };
-    let ctx = Scope { repo, branch: &branch, private, website, can_fix: why_not.is_none(), why_not };
+    let ctx = Scope { repo, branch: &branch, private, can_fix: why_not.is_none(), why_not };
     let mut checks = Vec::new();
     branch_checks(&ctx, &protection(repo, &branch, admin), &mut checks);
     secret_checks(&ctx, &info, signed_in, &mut checks);
@@ -322,9 +320,6 @@ fn branch_checks(ctx: &Scope, p: &Protection, checks: &mut Vec<Check>) {
     let from = if p.sources.is_empty() { String::new() } else { format!(" ({})", p.sources.join(", ")) };
     let settings = ctx.url("settings/rules");
     let mut push_warning = format!("Danach lehnt GitHub direkte Pushes auf {branch} ab, auch deine eigenen; Änderungen kommen nur noch über Pull Requests.");
-    if ctx.website {
-        push_warning.push_str(" Das ist das Repository der Website: der Push beim Website-Upload dieser App scheitert dann.");
-    }
     if let Some(note) = ctx.plan_note() {
         push_warning.push(' ');
         push_warning.push_str(&note);
@@ -819,7 +814,7 @@ fn gl_pushes(levels: &Value) -> bool {
 
 /// The security state of a GitLab project. Only maintainers may change settings; what this login
 /// cannot read (or the instance's tier does not offer) is "not checkable", never fine.
-fn gitlab_check(p: &crate::gitlab::Project, website: bool, now: u64) -> Result<Report> {
+fn gitlab_check(p: &crate::gitlab::Project, now: u64) -> Result<Report> {
     let api = format!("projects/{}", crate::gitlab::encode(&p.path));
     let info = match gl_read(&p.host, &api) {
         Read::Found(info) => info,
@@ -840,14 +835,13 @@ fn gitlab_check(p: &crate::gitlab::Project, website: bool, now: u64) -> Result<R
 
     // Default branch: protected, no force push, who may push directly.
     let protected = gl_read(&p.host, &format!("{api}/protected_branches/{}", crate::gitlab::encode(&branch)));
-    let website_note = website.then(|| format!("Das ist das Repository der Website: Deren Upload pusht direkt auf {branch} und schlägt mit diesem Schutz fehl, solange er nicht über einen MR läuft."));
     match protected {
         Read::Missing => checks.push(Check {
             fix: offer(
                 Fix::ProtectDefaultBranch,
                 "Default-Branch schützen",
                 format!("Schützt {branch}: niemand pusht mehr direkt, Merges dürfen Developer und Maintainer, kein Force-Push, kein Löschen."),
-                Some(website_note.clone().unwrap_or_else(|| format!("Werkzeuge oder Pipelines, die direkt auf {branch} pushen, schlagen danach fehl."))),
+                Some(format!("Werkzeuge oder Pipelines, die direkt auf {branch} pushen, schlagen danach fehl.")),
             ),
             url: settings("repository#js-protected-branches-settings"),
             ..check("protection", format!("{branch} ist nicht geschützt"), Level::High, "Jeder mit Developer-Rechten kann direkt pushen, force-pushen und den Branch löschen.")
@@ -1185,12 +1179,12 @@ mod tests {
     #[test]
     fn an_unprotected_default_branch_is_a_finding_with_fixes_and_reading_writes_nothing() {
         mock::install(base(true, json!([]), false));
-        let report = check_repo("o/app", true, 1000).unwrap();
+        let report = check_repo("o/app", 1000).unwrap();
         let push = find(&report, "push");
         assert_eq!(push.level, Level::High);
         let offer = push.fix.as_ref().expect("admin gets a fix");
         assert_eq!(offer.fix, Fix::RequirePullRequest);
-        assert!(offer.warning.as_deref().unwrap().contains("Website-Upload"), "the website's own push would fail");
+        assert!(offer.warning.as_deref().unwrap().contains("direkte Pushes"), "says what stops working");
         assert_eq!(find(&report, "force").fix.as_ref().map(|f| f.fix), Some(Fix::BlockForcePush));
         assert_eq!(find(&report, "requiredChecks").level, Level::Low);
         assert_eq!(find(&report, "pushProtection").level, Level::Medium);
@@ -1215,7 +1209,7 @@ mod tests {
             { "type": "deletion", "ruleset_id": 7 }, { "type": "required_status_checks", "ruleset_id": 7 },
         ]);
         mock::install(base(false, rules, true));
-        let report = check_repo("o/app", false, 1000).unwrap();
+        let report = check_repo("o/app", 1000).unwrap();
         for id in ["push", "force", "requiredChecks"] {
             assert_eq!(find(&report, id).level, Level::Ok, "{id}");
         }
@@ -1235,7 +1229,7 @@ mod tests {
             "allow_deletions": { "enabled": true },
         }))));
         mock::install(gets);
-        let report = check_repo("o/app", false, 1000).unwrap();
+        let report = check_repo("o/app", 1000).unwrap();
         assert_eq!(find(&report, "push").level, Level::Low, "admins can still push");
         assert_eq!(find(&report, "force").level, Level::Medium, "deletion allowed");
         assert_eq!(find(&report, "requiredChecks").level, Level::Low);
@@ -1302,7 +1296,7 @@ mod tests {
     #[test]
     #[ignore = "network"]
     fn checks_a_real_repository() {
-        let report = check_repo(crate::update::REPOSITORY, false, 1000).unwrap();
+        let report = check_repo(crate::update::REPOSITORY, 1000).unwrap();
         println!("{}", serde_json::to_string_pretty(&report).unwrap());
         for c in &report.checks {
             println!("{:?} {}: {}{}", c.level, c.title, c.detail, c.fix.as_ref().map(|f| format!(" [Fix: {}]", f.label)).unwrap_or_default());
@@ -1335,7 +1329,7 @@ mod tests {
     #[test]
     fn a_gitlab_project_is_checked_with_its_own_rules() {
         mock::install(gitlab_world(40, None, false));
-        let report = check_repo("gitlab.example.com/werk/app", false, 1).unwrap();
+        let report = check_repo("gitlab.example.com/werk/app", 1).unwrap();
         let by = |id: &str| report.checks.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("{id}: {:#?}", report.checks));
         assert_eq!(by("protection").level, Level::High, "an unprotected default branch");
         assert_eq!(by("protection").fix.as_ref().map(|f| f.fix), Some(Fix::ProtectDefaultBranch));
@@ -1350,7 +1344,7 @@ mod tests {
 
         let force = json!({ "allow_force_push": true, "push_access_levels": [{ "access_level": 30 }], "merge_access_levels": [{ "access_level": 30 }] });
         mock::install(gitlab_world(30, Some(force), true));
-        let report = check_repo("gitlab.example.com/werk/app", false, 1).unwrap();
+        let report = check_repo("gitlab.example.com/werk/app", 1).unwrap();
         let by = |id: &str| report.checks.iter().find(|c| c.id == id).unwrap();
         assert_eq!(by("forcePush").level, Level::High);
         assert_eq!(by("directPush").level, Level::Medium);

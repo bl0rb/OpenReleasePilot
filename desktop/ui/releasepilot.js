@@ -6,7 +6,7 @@ import {
 
 
 let view = null;
-// Main area: 'repos' (start) or 'runs' (care jobs, shown as "Aufträge"). The website is OpenSitePilot's.
+// Main area: 'repos' (start) or 'runs' (care jobs, shown as "Aufträge").
 let area = 'repos';
 // Repository whose details are open; null = the list. The list's scroll position for the way back.
 let repoKey = null;
@@ -139,13 +139,6 @@ function renderBanners() {
   const items = [];
   if (view.availableUpdate) items.push(updateBanner(view, 'OpenReleasePilot'));
   if (view.error) items.push(banner('error', view.error, [['Schließen', () => call('dismiss')]]));
-  // A website set up before OpenSitePilot existed: say once where it went.
-  if (view.config.projectDir && localStorage.getItem('sitepilot-hint') !== 'seen') {
-    items.push(banner('info', 'Die Website aktualisiert und veröffentlicht jetzt die eigene App OpenSitePilot; sie übernimmt Projektordner, SFTP-Zugang und Upload-Stand beim ersten Start.', [
-      ['OpenSitePilot laden', () => call('open_url', { url: 'https://github.com/bl0rb/OpenReleasePilot/releases/latest' })],
-      ['Ausblenden', () => { localStorage.setItem('sitepilot-hint', 'seen'); renderBanners(); }],
-    ]));
-  }
   if (view.jobsUnreadable.length) items.push(banner('warning', `Gespeicherte Aufträge nicht lesbar: ${view.jobsUnreadable.join('; ')}`));
   if (view.signedIn === false && view.repositories.some((r) => forgeOf(r) === 'github')) {
     items.push(banner('warning', 'Die GitHub-CLI ist nicht angemeldet: Status nur für öffentliche Repositories, Pflege nicht möglich. Im Terminal: gh auth login, oder ein eigenes Token in den Einstellungen.'));
@@ -168,7 +161,7 @@ function renderMain() {
     main.replaceChildren(h('div', { class: 'empty' },
       h('img', { src: 'icon.svg', alt: '' }),
       h('h2', null, 'Willkommen'),
-      h('p', { class: 'muted' }, 'OpenReleasePilot pflegt die Repositories, die du auswählst, auf GitHub und GitLab: Zustand, Pull und Merge Requests, Releases, README und Wiki. Du triffst die Entscheidungen, die App erledigt die Arbeit. Websites aktualisiert und veröffentlicht OpenSitePilot.'),
+      h('p', { class: 'muted' }, 'OpenReleasePilot pflegt die Repositories, die du auswählst, auf GitHub und GitLab: Zustand, Pull und Merge Requests, Releases, README und Wiki. Du triffst die Entscheidungen, die App erledigt die Arbeit. Fertige Website-Ordner lädt OpenFTPUpload per SFTP hoch.'),
       h('div', { class: 'line' },
         button('Repositories auswählen …', addReposDialog, { cls: 'primary', iconName: 'plus' }))));
     return;
@@ -778,7 +771,7 @@ function statusFacts(r, branch) {
       : row('Release-Regel', r.release ? `Tags ${r.release.tagPrefix}x.y.z${r.release.publishesRelease ? `, danach wartet die App auf das ${serviceOf(r.repo)}-Release` : ''}` : 'keine: die App setzt keine Tags', r.release ? '' : 'muted'),
     releasedThrough(r.key).length > 0 && row('Veröffentlicht', `${releasedThrough(r.key).map((f) => f.repo).join(', ')}: ein Tag hier bringt dort das Release mit`),
     row('Lokale Kopie', localText(r.local), ['found', 'notConfigured'].includes(r.local.state) ? '' : 'orange'),
-    r.website && row('Rolle', 'Website-Projekt (site.json); aktualisiert und veröffentlicht wird es mit OpenSitePilot'),
+    r.website && row('Rolle', 'Website-Projekt (site.json)'),
     row('Gelesen', f ? `${formatTime(f.checkedAt)} (${ago(f.checkedAt)})${r.health.stale ? ', veraltet' : ''}` : 'noch nicht', r.health.stale ? 'orange' : ''));
 }
 
@@ -1044,7 +1037,7 @@ function analysisSection(r) {
       row('CHANGELOG', p.changelog ?? 'keins im Wurzelordner', p.changelog ? '' : 'muted'),
       row('Versionsdateien', list(p.versionFiles, 'keine erkannt'), p.versionFiles.length ? '' : 'muted'),
       row('Hinweise für Agenten', list([...p.agentDocs, ...p.skills.map((s) => `Skill ${s}`)], 'keine (CLAUDE.md, AGENTS.md, .claude/skills)'), p.agentDocs.length || p.skills.length ? '' : 'muted'),
-      p.site && row('Website-Projekt', 'site.json vorhanden; veröffentlicht wird mit OpenSitePilot'))
+      p.site && row('Website-Projekt', 'site.json vorhanden'))
     : h('div', { class: 'note' }, r.local.state === 'found'
       ? 'Noch keine Analyse: „Status aktualisieren“ liest die lokale Kopie (nur lesend, ohne Claude, ohne Netz).'
       : 'Keine Analyse: sie liest die lokale Kopie, und es gibt keine. Die Aufträge laufen mit den bisherigen Standardwerten.');
@@ -1301,7 +1294,7 @@ function renderJob(summary, job) {
     h('span', null, h('strong', null, 'Repositories: '), summary.repos.map(repoName).join(', ')),
     activities.length > 0 && h('span', null, h('strong', null, 'Pflege: '), activities.join(', ')),
     targetNames.length > 0 && h('span', null, h('strong', null, 'Inhalte: '), targetNames.join(', ')),
-    o.website && h('span', null, h('strong', null, 'Website: '), 'als letzter Schritt (jetzt in OpenSitePilot)'),
+    o.website && h('span', null, h('strong', null, 'Website: '), 'Websites aktualisiert die App nicht mehr.'),
     o.model && h('span', null, h('strong', null, 'Modell: '), modelName(o.model)),
     h('span', null, h('strong', null, 'Begonnen: '), formatTime(summary.createdAt)),
   ].filter(Boolean));
@@ -1703,9 +1696,9 @@ function taskBlock(job, step) {
   ].filter(Boolean);
 }
 
-/** A website step of a job from before OpenSitePilot; it is not run here any more. */
+/** A website step of a job from an earlier version; it is not run any more. */
 function websiteBlock(job, step) {
-  return [h('div', { class: 'note' }, step.detail || 'Die Website aktualisiert und veröffentlicht jetzt OpenSitePilot.')];
+  return [h('div', { class: 'note' }, step.detail || 'Websites aktualisiert die App nicht mehr.')];
 }
 
 

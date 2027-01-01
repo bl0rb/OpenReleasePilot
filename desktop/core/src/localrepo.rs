@@ -3,7 +3,6 @@
 
 use crate::shell;
 use anyhow::{bail, Result};
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -115,20 +114,6 @@ pub fn clones(dir: &Path) -> Vec<LocalClone> {
     clones
 }
 
-/// All clones directly inside `dir`, keyed by the lowercase repository (see `repo_from_url`).
-pub fn clones_in(dir: &Path) -> HashMap<String, PathBuf> {
-    let mut clones = HashMap::new();
-    let Ok(entries) = fs::read_dir(dir) else { return clones };
-    let mut dirs: Vec<PathBuf> = entries.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.is_dir()).collect();
-    dirs.sort();
-    for dir in dirs {
-        if let Some(repo) = origin_repo(&dir) {
-            clones.entry(repo.to_lowercase()).or_insert(dir);
-        }
-    }
-    clones
-}
-
 /// `git clone <https URL> <workspace>/<name>`; uses the user's git credentials.
 pub fn clone(repo: &str, workspace: &Path) -> Result<PathBuf> {
     let name = repo.rsplit('/').next().unwrap_or(repo);
@@ -140,14 +125,6 @@ pub fn clone(repo: &str, workspace: &Path) -> Result<PathBuf> {
     let url = crate::forge::clone_url(repo);
     shell::output("git", &["clone", "--quiet", &url, &target.display().to_string()], workspace)?;
     Ok(target)
-}
-
-/// How site.json refers to a clone: `../name` next to the project, otherwise the absolute path.
-pub fn relative_to_project(project: &Path, clone: &Path) -> String {
-    match (project.parent(), clone.parent(), clone.file_name()) {
-        (Some(a), Some(b), Some(name)) if a == b => format!("../{}", name.to_string_lossy()),
-        _ => clone.display().to_string(),
-    }
 }
 
 #[cfg(test)]
@@ -201,12 +178,5 @@ mod tests {
         assert!(found[2].others[0].ends_with("garden-copy"));
         assert!(clones(&dir.join("missing")).is_empty());
         fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn makes_sibling_paths_relative() {
-        let project = Path::new("/code/site");
-        assert_eq!(relative_to_project(project, Path::new("/code/app")), "../app");
-        assert_eq!(relative_to_project(project, Path::new("/other/app")), "/other/app");
     }
 }

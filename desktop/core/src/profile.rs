@@ -93,7 +93,7 @@ pub struct Profile {
     pub agent_docs: Vec<String>,
     /// Names of the repository's own Claude skills (`.claude/skills/<name>/SKILL.md`).
     pub skills: Vec<String>,
-    /// A website project of OpenSitePilot (`.openreleasepilot/site.json`).
+    /// A website project (`.openreleasepilot/site.json`).
     pub site: bool,
 }
 

@@ -175,7 +175,7 @@ pub fn stream(
     Ok(status.code().unwrap_or(-1))
 }
 
-/// A shell command line from site.json (e.g. `npm run build`), run through `/bin/sh -c`.
+/// A shell command line the user configured (e.g. `npm run build`), run through `/bin/sh -c`.
 pub fn stream_shell(
     command_line: &str,
     cwd: &Path,

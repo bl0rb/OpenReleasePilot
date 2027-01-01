@@ -1,7 +1,7 @@
 # Rust / Tauri
 desktop/target/
 desktop/src-tauri/gen/
-desktop/sitepilot/gen/
+desktop/ftpupload/gen/
 # Node
 desktop/node_modules/
 # macOS

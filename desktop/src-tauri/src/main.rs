@@ -949,7 +949,7 @@ fn check_security_of(app: &AppHandle, keys: &[String]) {
                     if !with_model(&app, |m| m.repo_status.get(&target.key).is_some_and(|s| s.security_token == token)) {
                         continue;
                     }
-                    let report = security::check_repo(&target.repo, target.website, steps::now());
+                    let report = security::check_repo(&target.repo, steps::now());
                     with_model(&app, |m| {
                         let Some(status) = m.repo_status.get_mut(&target.key).filter(|s| s.security_token == token) else { return };
                         status.security_loading = false;
@@ -1577,7 +1577,7 @@ mod tests {
         assert_eq!(next.workspace_dir, "~/Code");
         assert_eq!(next.max_budget_usd, Some(1.5));
         assert_eq!(current.max_budget_usd, Some(2.0), "the saved settings stay as they are");
-        assert_eq!(next.project_dir, "~/site", "the old website settings stay for OpenSitePilot");
+        assert_eq!(next.project_dir, "~/site", "the old website settings stay for OpenFTPUpload to take over");
     }
 
     #[test]

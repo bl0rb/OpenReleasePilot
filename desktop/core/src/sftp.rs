@@ -1,14 +1,15 @@
 //! SFTP upload. The server's host key must match the fingerprint the user trusted once
 //! (trust on first use); a changed key stops every connection.
 
-use crate::config::{AuthKind, SftpConfig};
+use crate::config::AuthKind;
 use crate::paths::expand_home;
+use crate::upload::model::Server;
+use crate::upload::remote::{RemoteEntry, RemoteFs, RemoteKind};
 use base64::Engine;
 use sha2::{Digest, Sha256};
 use ssh2::{MethodType, OpenFlags, OpenType, RenameFlags, Session, Sftp};
 use std::fmt;
-use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
 use std::time::Duration;
@@ -44,7 +45,6 @@ fn other(context: &str, e: impl fmt::Display) -> ConnectError {
 pub struct Connection {
     _session: Session,
     sftp: Sftp,
-    root: String,
 }
 
 /// `SHA256:<base64 without padding>`, as `ssh-keygen -lf` shows it.
@@ -89,7 +89,18 @@ Sehr alte Server, die nur veraltete Host-Keys (SHA-1 ssh-rsa oder ssh-dss) anbie
     }
 }
 
-pub fn connect(cfg: &SftpConfig, secret: Option<&str>) -> Result<Connection, ConnectError> {
+/// Where and as whom to log in.
+struct Login<'a> {
+    host: &'a str,
+    port: u16,
+    user: &'a str,
+    auth: &'a AuthKind,
+    key_path: &'a str,
+    host_key: &'a str,
+}
+
+/// Connects, requires the trusted host key and logs in.
+fn establish(cfg: Login, secret: Option<&str>) -> Result<(Session, Sftp), ConnectError> {
     let host = cfg.host.trim();
     let addr = (host, cfg.port)
         .to_socket_addrs()
@@ -108,7 +119,7 @@ pub fn connect(cfg: &SftpConfig, secret: Option<&str>) -> Result<Connection, Con
         return Err(ConnectError::UnknownHostKey(presented));
     }
     if cfg.host_key != presented {
-        return Err(ConnectError::HostKeyChanged { trusted: cfg.host_key.clone(), presented });
+        return Err(ConnectError::HostKeyChanged { trusted: cfg.host_key.to_owned(), presented });
     }
 
     let user = cfg.user.trim();
@@ -128,81 +139,97 @@ pub fn connect(cfg: &SftpConfig, secret: Option<&str>) -> Result<Connection, Con
         return Err(ConnectError::Other("Anmeldung fehlgeschlagen".into()));
     }
     let sftp = session.sftp().map_err(|e| other("SFTP nicht verfügbar", e))?;
-    let root = cfg.remote_dir.trim().trim_end_matches('/').to_owned();
-    Ok(Connection { _session: session, sftp, root })
+    Ok((session, sftp))
 }
 
-impl Connection {
-    fn remote(&self, relative: &str) -> String {
-        if self.root.is_empty() {
-            relative.to_owned()
-        } else {
-            format!("{}/{}", self.root, relative)
+/// A connection for `RemoteFs`, which takes whole paths.
+pub fn open(server: &Server, secret: Option<&str>) -> Result<Connection, ConnectError> {
+    let login = Login { host: &server.host, port: server.port, user: &server.user, auth: &server.auth, key_path: &server.key_path, host_key: &server.host_key };
+    let (session, sftp) = establish(login, secret)?;
+    Ok(Connection { _session: session, sftp })
+}
+
+/// Only "no such file" and "no such path" mean that something is not there; every other error is
+/// passed on.
+fn is_missing(e: &ssh2::Error) -> bool {
+    matches!(e.code(), ssh2::ErrorCode::SFTP(2 | 10))
+}
+
+fn remote_entry(path: &Path, stat: &ssh2::FileStat) -> RemoteEntry {
+    let kind = match stat.file_type() {
+        ssh2::FileType::RegularFile => RemoteKind::File,
+        ssh2::FileType::Directory => RemoteKind::Dir,
+        ssh2::FileType::Symlink => RemoteKind::Symlink,
+        _ => RemoteKind::Other,
+    };
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    RemoteEntry { name, kind, size: stat.size.unwrap_or(0) }
+}
+
+impl RemoteFs for Connection {
+    fn list_dir(&self, path: &str) -> anyhow::Result<Option<Vec<RemoteEntry>>> {
+        match self.sftp.readdir(Path::new(path)) {
+            Ok(entries) => Ok(Some(entries.iter().map(|(path, stat)| remote_entry(path, stat)).collect())),
+            Err(e) if is_missing(&e) => Ok(None),
+            Err(e) => Err(e.into()),
         }
     }
 
-    /// Names in the target folder (for the precheck), sorted; folders end with `/`.
-    pub fn list_root(&self) -> anyhow::Result<Vec<String>> {
-        let root = if self.root.is_empty() { "." } else { self.root.as_str() };
-        let mut names: Vec<String> = self
-            .sftp
-            .readdir(Path::new(root))
-            .map_err(|e| anyhow::anyhow!("Zielordner {root} nicht lesbar: {e}"))?
-            .into_iter()
-            .filter_map(|(path, stat)| {
-                let name = path.file_name()?.to_string_lossy().into_owned();
-                Some(if stat.is_dir() { format!("{name}/") } else { name })
-            })
-            .collect();
-        names.sort();
-        Ok(names)
+    fn lstat(&self, path: &str) -> anyhow::Result<Option<RemoteEntry>> {
+        match self.sftp.lstat(Path::new(path)) {
+            Ok(stat) => Ok(Some(remote_entry(Path::new(path), &stat))),
+            Err(e) if is_missing(&e) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
     }
 
-    fn ensure_dirs(&self, relative_file: &str) -> anyhow::Result<()> {
-        let mut current = self.root.clone();
-        let parts: Vec<&str> = relative_file.split('/').collect();
-        for part in &parts[..parts.len().saturating_sub(1)] {
-            current = if current.is_empty() { (*part).to_owned() } else { format!("{current}/{part}") };
-            if self.sftp.stat(Path::new(&current)).is_err() {
-                self.sftp
-                    .mkdir(Path::new(&current), 0o755)
-                    .map_err(|e| anyhow::anyhow!("Ordner {current} anlegen: {e}"))?;
+    fn read(&self, path: &str, sink: &mut dyn FnMut(&[u8]) -> anyhow::Result<()>) -> anyhow::Result<()> {
+        let mut file = self.sftp.open(Path::new(path))?;
+        let mut buffer = [0u8; 64 * 1024];
+        loop {
+            let n = file.read(&mut buffer)?;
+            if n == 0 {
+                return Ok(());
             }
+            sink(&buffer[..n])?;
         }
+    }
+
+    fn mkdir(&self, path: &str) -> anyhow::Result<()> {
+        Ok(self.sftp.mkdir(Path::new(path), 0o755)?)
+    }
+
+    fn write(&self, path: &str, source: &mut dyn Read) -> anyhow::Result<()> {
+        let flags = OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::TRUNCATE;
+        let mut file = self.sftp.open_mode(Path::new(path), flags, 0o644, OpenType::File)?;
+        let mut buffer = [0u8; 64 * 1024];
+        loop {
+            let n = source.read(&mut buffer)?;
+            if n == 0 {
+                break;
+            }
+            file.write_all(&buffer[..n])?;
+        }
+        file.close()?;
         Ok(())
     }
 
-    /// Writes to a temporary name and renames, so visitors never get a half-written file.
-    pub fn upload(&self, local: &Path, relative: &str) -> anyhow::Result<()> {
-        self.ensure_dirs(relative)?;
-        let target = self.remote(relative);
-        let temp = format!("{target}.orp-upload");
-        let data = fs::read(local)?;
-        {
-            let mut file = self
-                .sftp
-                .open_mode(Path::new(&temp), OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::TRUNCATE, 0o644, OpenType::File)
-                .map_err(|e| anyhow::anyhow!("{relative} hochladen: {e}"))?;
-            file.write_all(&data).map_err(|e| anyhow::anyhow!("{relative} hochladen: {e}"))?;
-        }
-        let flags = Some(RenameFlags::OVERWRITE | RenameFlags::ATOMIC | RenameFlags::NATIVE);
-        if self.sftp.rename(Path::new(&temp), Path::new(&target), flags).is_err() {
-            // SFTP v3 servers refuse to rename onto an existing file.
-            let _ = self.sftp.unlink(Path::new(&target));
-            self.sftp
-                .rename(Path::new(&temp), Path::new(&target), None)
-                .map_err(|e| anyhow::anyhow!("{relative} ersetzen: {e}"))?;
-        }
-        Ok(())
+    fn rename(&self, from: &str, to: &str, overwrite: bool) -> anyhow::Result<()> {
+        // ssh2 reads `None` as "all flags", so not overwriting needs the empty set.
+        let flags = if overwrite { RenameFlags::OVERWRITE | RenameFlags::ATOMIC | RenameFlags::NATIVE } else { RenameFlags::empty() };
+        Ok(self.sftp.rename(Path::new(from), Path::new(to), Some(flags))?)
     }
 
-    pub fn delete(&self, relative: &str) -> anyhow::Result<()> {
-        match self.sftp.unlink(Path::new(&self.remote(relative))) {
-            Ok(()) => Ok(()),
-            // Already gone is fine.
-            Err(e) if e.code() == ssh2::ErrorCode::SFTP(2) => Ok(()),
-            Err(e) => Err(anyhow::anyhow!("{relative} entfernen: {e}")),
+    fn remove_file(&self, path: &str) -> anyhow::Result<bool> {
+        match self.sftp.unlink(Path::new(path)) {
+            Ok(()) => Ok(true),
+            Err(e) if is_missing(&e) => Ok(false),
+            Err(e) => Err(e.into()),
         }
+    }
+
+    fn remove_dir(&self, path: &str) -> anyhow::Result<()> {
+        Ok(self.sftp.rmdir(Path::new(path))?)
     }
 }
 
@@ -226,6 +253,15 @@ mod tests {
         let supported = session.supported_algs(MethodType::HostKey).unwrap();
         for name in HOSTKEY_PREF.split(',') {
             assert!(supported.contains(&name), "{name} is not supported by libssh2 (supported: {supported:?})");
+        }
+    }
+
+    #[test]
+    fn only_missing_files_and_paths_count_as_missing() {
+        let error = |code| ssh2::Error::new(code, "x");
+        assert!(super::is_missing(&error(ssh2::ErrorCode::SFTP(2))) && super::is_missing(&error(ssh2::ErrorCode::SFTP(10))));
+        for code in [ssh2::ErrorCode::SFTP(3), ssh2::ErrorCode::SFTP(4), ssh2::ErrorCode::Session(-2)] {
+            assert!(!super::is_missing(&error(code)), "{code:?}");
         }
     }
 
@@ -286,3 +322,6 @@ mod tests {
         assert_eq!(server.join().unwrap(), HOSTKEY_PREF);
     }
 }
+
+#[cfg(test)]
+mod live_tests;

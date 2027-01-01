@@ -1,12 +1,13 @@
 //! The core of both apps, without UI: OpenReleasePilot (repository care, content targets) and
-//! OpenSitePilot (the website steps). `paths::set_app` says which app a process is.
+//! OpenFTPUpload (finished folders to web servers by SFTP). `paths::set_app` says which app a process is.
 //!
-//! - `config`: the apps' own settings (`Config`: managed repositories, targets; `SiteConfig`: website project, SFTP), each in its app's data folder
-//! - `site`: the project's `.openreleasepilot/site.json` (build, output, URL, watched products)
-//! - `shell`, `git`, `github`, `gitlab`, `claude`: external tools
+//! - `config`: the apps' own settings of OpenReleasePilot (`Config`: managed repositories, targets)
+//! - `site`: recognizes a website project by its `.openreleasepilot/site.json`
+//! - `shell`, `github`, `gitlab`, `claude`: external tools
 //! - `net`: the HTTP client settings shared by every request
 //! - `forge`: whether a repository lives on GitHub or on a GitLab instance
-//! - `sftp`, `manifest`, `verify`, `secrets`: upload, change tracking, live check, password storage
+//! - `sftp`, `verify`, `secrets`: SFTP connection, live check, password storage
+//! - `upload`: OpenFTPUpload: servers and profiles, comparison, plan, upload, history (SFTP only)
 //! - `tokens`: tokens the user entered for GitHub and GitLab, in the keychain, ahead of the CLIs' tokens
 //! - `update`: updates of the app itself from its GitHub releases
 //! - `repos`: the managed repositories, what GitHub reports about them, their health (read only)
@@ -26,12 +27,10 @@ pub mod claude;
 pub mod config;
 pub mod content;
 pub mod forge;
-pub mod git;
 pub mod github;
 pub mod gitlab;
 pub mod jobs;
 pub mod localrepo;
-pub mod manifest;
 pub mod memory;
 pub mod net;
 pub mod paths;
@@ -48,4 +47,5 @@ pub mod shell;
 pub mod site;
 pub mod update;
 pub mod tokens;
+pub mod upload;
 pub mod verify;

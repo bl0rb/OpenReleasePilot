@@ -262,20 +262,20 @@ mod tests {
         let release: serde_json::Value = serde_json::from_str(
             r#"{"tag_name":"0.5.0","html_url":"https://github.com/x/y/releases/0.5.0","assets":[
               {"name":"OpenReleasePilot-0.5.0.pkg","browser_download_url":"https://github.com/x/y/OpenReleasePilot-0.5.0.pkg","digest":"sha256:AA"},
-              {"name":"OpenSitePilot-0.5.0.pkg","browser_download_url":"https://github.com/x/y/OpenSitePilot-0.5.0.pkg","digest":"sha256:BB"},
-              {"name":"OpenSitePilot-0.5.0.pkg.minisig","browser_download_url":"https://github.com/x/y/OpenSitePilot-0.5.0.pkg.minisig"}]}"#,
+              {"name":"OpenFTPUpload-0.5.0.pkg","browser_download_url":"https://github.com/x/y/OpenFTPUpload-0.5.0.pkg","digest":"sha256:BB"},
+              {"name":"OpenFTPUpload-0.5.0.pkg.minisig","browser_download_url":"https://github.com/x/y/OpenFTPUpload-0.5.0.pkg.minisig"}]}"#,
         )
         .unwrap();
-        let site = release_info_for(&release, "OpenSitePilot").unwrap();
+        let site = release_info_for(&release, "OpenFTPUpload").unwrap();
         assert_eq!(site.package_sha256.as_deref(), Some("bb"));
-        assert_eq!(site.signature_url.as_deref(), Some("https://github.com/x/y/OpenSitePilot-0.5.0.pkg.minisig"));
+        assert_eq!(site.signature_url.as_deref(), Some("https://github.com/x/y/OpenFTPUpload-0.5.0.pkg.minisig"));
         assert_eq!(release_info_for(&release, "OpenReleasePilot").unwrap().package_sha256.as_deref(), Some("aa"));
         let older: serde_json::Value = serde_json::from_str(
             r#"{"tag_name":"0.4.11","html_url":"https://github.com/x/y/releases/0.4.11","assets":[
               {"name":"OpenReleasePilot-0.4.11.pkg","browser_download_url":"https://github.com/x/y/OpenReleasePilot-0.4.11.pkg","digest":"sha256:AA"}]}"#,
         )
         .unwrap();
-        assert_eq!(release_info_for(&older, "OpenSitePilot").unwrap().package_url, None, "never the other app's package");
+        assert_eq!(release_info_for(&older, "OpenFTPUpload").unwrap().package_url, None, "never the other app's package");
     }
 
     #[test]

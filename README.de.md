@@ -4,16 +4,21 @@
 
 # OpenReleasePilot
 
-Zwei Desktop-Apps in einem Repository, die sich die Rust-Bibliothek `desktop/core` teilen; Claude Code
-erledigt die Arbeit, du triffst die Entscheidungen:
+Zwei Desktop-Apps in einem Repository, die sich die Rust-Bibliothek `desktop/core` teilen:
 
-- **OpenReleasePilot** kümmert sich um die Repositories auf GitHub und GitLab, die du auswählst. Sie liest
-  den Zustand, prüft und mergt Pull bzw. Merge Requests, räumt gemergte Branches auf, taggt Releases (Patch,
-  Minor oder Major) und wartet auf das veröffentlichte Release und hält eine README, weitere Dokumentation
-  oder ein Wiki aktuell. Alles, was auf GitHub, GitLab oder in einem Wiki etwas ändert, zeigt sie vorher
-  als konkreten Vorschlag und führt es erst nach deiner Freigabe aus.
-- **OpenSitePilot** aktualisiert und veröffentlicht eine statische Website, die deine Produkte beschreibt
-  (siehe [OpenSitePilot](#opensitepilot-website)). Ohne Website brauchst du sie nicht.
+- **OpenReleasePilot** kümmert sich um die Repositories auf GitHub und GitLab, die du auswählst. Claude Code
+  erledigt die Arbeit, du triffst die Entscheidungen: Die App liest den Zustand, prüft und mergt Pull bzw.
+  Merge Requests, räumt gemergte Branches auf, taggt Releases (Patch, Minor oder Major), wartet auf das
+  veröffentlichte Release und hält eine README, weitere Dokumentation oder ein Wiki aktuell. Alles, was auf
+  GitHub, GitLab oder in einem Wiki etwas ändert, zeigt sie vorher als konkreten Vorschlag und führt es erst
+  nach deiner Freigabe aus.
+- **OpenFTPUpload** lädt fertige lokale Ordner per SFTP auf Webserver (siehe
+  [OpenFTPUpload](#openftpupload)). Sie nutzt kein Claude, baut nichts und führt kein Git aus. Trotz des
+  Namens spricht sie weder FTP noch FTPS.
+
+Die beiden Apps sind unabhängig voneinander; installiere die, die du brauchst.
+
+## OpenReleasePilot
 
 OpenReleasePilot hat zwei Bereiche, umschaltbar in der Seitenleiste, und ihre Einstellungen unter
 **Einstellungen** unten darin:
@@ -22,8 +27,6 @@ OpenReleasePilot hat zwei Bereiche, umschaltbar in der Seitenleiste, und ihre Ei
 |---|---|
 | **Repositories** (Startansicht) | die verwalteten Repositories mit ihrem Zustand, offene Aufträge und die Entscheidungen, auf die sie warten; Repositories auswählen und einen Pflegeauftrag starten |
 | **Aufträge** | jeder Pflegeauftrag: Schritte, Pläne, Vorschläge mit Diff, Ergebnisse und Log; laufende, wartende und bisherige |
-
-Die Website hat in OpenReleasePilot keinen Bereich mehr; sie ist Sache von OpenSitePilot.
 
 Jede Ansicht hat oben rechts höchstens eine Hauptaktion; Aktualisieren (↻) und Öffnen einer Seite (↗)
 stehen als Symbole daneben, seltene und nicht umkehrbare Aktionen im ⋯-Menü. Karten öffnen per Klick.
@@ -64,7 +67,7 @@ eine Website-Konfiguration. Im Abschnitt **Verwaltung** des Repositorys:
 
 Enthält die lokale Kopie `.openreleasepilot/site.json` (oder das ältere `.openftpupdater/site.json`),
 steht das Repository als **Website-Projekt** da. Gepflegt wird es wie jedes andere; die Website selbst
-aktualisiert und veröffentlicht OpenSitePilot.
+aktualisiert und veröffentlicht die App nicht.
 
 ## Zustand der Repositories
 
@@ -127,8 +130,7 @@ fügt nur Schutz hinzu, nichts wird gelockert oder entfernt:
 - **Nur noch über Pull Requests** / **Force-Push und Löschen verbieten**: legt das Repository-Ruleset
   `OpenReleasePilot: Default-Branch` für den Default-Branch an oder ergänzt es (Pull Requests ohne
   Pflicht-Review, damit du eigene weiter mergen kannst; kein Force-Push, kein Löschen; auch für Admins).
-  Eine Regel desselben Typs, die schon da ist, bleibt wie sie ist. Bei einem Website-Projekt warnt die
-  App, dass der direkte Push, mit dem OpenSitePilot die Website veröffentlicht, dann abgelehnt wird.
+  Eine Regel desselben Typs, die schon da ist, bleibt wie sie ist.
   Private Repositories brauchen für Rulesets GitHub Pro, Team oder Enterprise.
 - **Secret Scanning**, **Push Protection**, **Dependabot-Alerts** und **-Sicherheitsupdates**,
   **CodeQL-Default-Setup**, **private Meldung von Sicherheitslücken**: eingeschaltet.
@@ -189,10 +191,9 @@ Quelle oder eine veränderte Datei lässt den Schritt erneut fragen. **Abbrechen
 Teilschritt an; nichts Erledigtes wird zurückgenommen. Ein Repository oder ein Inhaltsziel gehört
 höchstens zu einem offenen Auftrag, und es läuft immer nur ein Auftrag.
 
-Neue Aufträge können die Website nicht mehr enthalten. Ältere offene Aufträge mit einem Website-Schritt
-bleiben lesbar; der Schritt wird übersprungen, mit dem Hinweis, dass jetzt OpenSitePilot die Website
-aktualisiert und veröffentlicht. Ein dafür schon vorbereiteter lokaler Commit bleibt unveröffentlicht im
-Website-Projekt stehen.
+Neue Aufträge können keine Website enthalten. Ältere offene Aufträge mit einem Website-Schritt bleiben
+lesbar; der Schritt wird übersprungen, mit dem Hinweis, dass Websites nicht mehr automatisch aktualisiert
+werden. Ein dafür schon vorbereiteter lokaler Commit bleibt unveröffentlicht im Website-Projekt.
 
 ## Analyse, Gedächtnis und Aufgaben
 
@@ -417,70 +418,148 @@ schiebt die Karten zu einer Leiste zusammen und öffnet darunter die Übersicht 
   prüfbar“ da. Behebungen gibt es für Maintainer: Default-Branch schützen, Force-Push sperren, grüne
   Pipeline verlangen, Push-Regel gegen Secrets, Job-Token-Zugriff beschränken.
 
-## OpenSitePilot: Website
+## OpenFTPUpload
 
-OpenSitePilot ist die eigene App für das, was früher der Bereich „Website (optional)“ von
-OpenReleasePilot war: eine statische Website, deren Projektdatei `.openreleasepilot/site.json` Build und
-beobachtete Produkte beschreibt (siehe [Projektdatei](#projektdatei-der-website-openreleasepilotsitejson)).
-Eingerichtet wird sie unter **Einstellungen → Website und Veröffentlichung**: Website-Repo aus der Liste
-wählen (der Projektordner ergibt sich aus dem lokalen Klon; gibt es keinen, klont die App das Repo in den
-Repo-Ordner), Repo-Ordner und SFTP-Ziel; unter **App** steht die Suche nach Updates. Ihre Ansicht zeigt
-die vier Schritte, einzeln oder nacheinander:
+OpenFTPUpload lädt einen fertigen Ordner, etwa den Ausgabeordner deines Website-Builds, per SFTP auf einen
+Webserver. Sie baut nie, committet und pusht nie und ändert keine Datei in deinem Quellordner. Erst bauen,
+womit du willst, dann hochladen. Unterstützt wird nur SFTP: FTP und FTPS fehlen absichtlich. Ein Symbol in
+der Menüleiste gibt es nicht; das Fenster zu schließen beendet die App.
 
-| Schritt | Was passiert | Ändert etwas? |
-|---|---|---|
-| **Prüfen** | Projektdatei, Werkzeuge (git, node, npm, claude, gh), sauberes Arbeitsverzeichnis und Remote-Stand, neuestes GitHub-Release jedes beobachteten Produkts gegen den dokumentierten Stand, SFTP-Anmeldung und Zielordner, Live-Seite, letzter Upload | nein |
-| **Inhalte aktualisieren** | `git pull --ff-only`, dann läuft Claude Code headless im Projekt mit dem Skill des Projekts und der Liste veralteter Produkte (plus optionaler Zusatzanweisung), danach Build und Commit | Dateien im Projekt, ein Commit |
-| **Veröffentlichen** | Frischer Build, `git push`, dann nur neue oder geänderte Dateien per SFTP; aus dem Build entfernte Dateien werden auf dem Server gelöscht | Server, Remote-Repository |
-| **Live-Seite prüfen** | Lädt jede Datei des letzten Uploads von der Live-Seite und vergleicht SHA-256 mit dem Build | nein |
+### Einrichtung
 
-![Wann passiert was wo: Precheck, Update-Aufgaben in Claude Code mit ihren Skills, Build und Commit, Upload per SFTP, Verify gegen die Live-Seite](docs/diagrams/openreleasepilot-flow.de.png)
+1. **Server** (**Server …** unten in der Seitenleiste): Name, Adresse, Port (Standard 22), Benutzer und die
+   Anmeldung mit Passwort oder SSH-Schlüsseldatei. Passwort oder Passphrase liegen im Schlüsselbund des
+   Systems, nie in einer Datei. **Verbindung testen** prüft die Eingaben des Dialogs, ohne sie zu speichern.
+2. **Profil** (**Neues Profil …**): was wohin kommt. Mehrere Profile können denselben Server nutzen.
 
-<sub>Quelle der Grafik: [docs/diagrams/openreleasepilot-flow.de.html](docs/diagrams/openreleasepilot-flow.de.html) (auch als SVG).</sub>
+| Einstellung | Bedeutung |
+|---|---|
+| **Name** | Name des Profils |
+| **Quellordner** | der lokale Ordner, der hochgeladen wird; vollständiger Pfad oder `~/…` |
+| **Server** | einer der Server von oben |
+| **Zielordner** | Ordner auf dem Server; er muss existieren, die App legt ihn nicht an (Unterordner darin legt sie bei Bedarf an). `.` ist der Anmeldeordner |
+| **Ausschließen** | lokale Dateien, die außen vor bleiben, ein Muster je Zeile. Vorbelegt: `.DS_Store`, `._*`, `Thumbs.db`, `.git/`, `.svn/`, `node_modules/`, `.env`, `.env.*`. Groß-/Kleinschreibung egal; `name` trifft jede Datei und jeden Ordner dieses Namens, `name/` nur Ordner, ein Muster mit `/` im Inneren beginnt am Quellordner, `*` steht für beliebige Zeichen innerhalb eines Namens |
+| **Schutzliste** | Pfade relativ zum Zielordner, die nie überschrieben oder gelöscht werden, z. B. `admin` oder `uploads`. Verglichen wird Name für Name, ohne Groß-/Kleinschreibung: `admin` trifft `admin/x`, nicht `administration/x`. Keine Platzhalter und keine vollen Serverpfade; beides wird abgelehnt |
+| **Entfernte Dateien löschen** | standardmäßig aus, siehe unten |
+| **Öffentliche URL** | optionale `http(s)://`-Adresse, unter der der Zielordner ausgeliefert wird, für die Prüfung nach dem Upload |
 
-**Aktualisieren und veröffentlichen** führt alle vier Schritte nacheinander aus, bis zur Live-Seite, und
-hält beim ersten Fehler an. Schlägt eine Release-Abfrage fehl, ist der Stand unbekannt, nicht „aktuell“:
-„Inhalte aktualisieren“ hält an und damit auch der gesamte Ablauf vor dem Veröffentlichen, statt auf
-unvollständiger Grundlage zu veröffentlichen.
+Jedes Ziel (Server, Port, Benutzer, Zielordner) gehört zu höchstens einem Profil. Änderst du das Ziel eines
+bestehenden Profils oder Adresse, Port oder Benutzer eines genutzten Servers, fragt die App nach. Der Stand
+früherer Uploads bleibt gespeichert, gehört aber zum alten Ziel: Das neue wird von Grund auf verglichen.
 
-Neue Releases der Produkte bemerkt OpenSitePilot selbst: „Prüfen“ fragt GitHub nach dem neuesten Release
-jedes Produkts. Eine direkte Verbindung zu OpenReleasePilot gibt es nicht. GitHub liest OpenSitePilot mit
-der Anmeldung der GitHub-CLI (`gh`); ein eigenes Token lässt sich hier nicht hinterlegen. Ein Symbol in
-der Menüleiste hat OpenSitePilot nicht: Das Fenster zu schließen beendet die App.
+### Vergleichen, dann hochladen
 
-**Produkt zur Website hinzufügen** (Knopf in OpenSitePilot): eines deiner GitHub-Repositories wählen;
-„Produktseite erstellen“ lässt Claude Code es mit dem `addProductSkill` des Projekts aufnehmen
-(Produktseite, Listen, Icon, Ablaufgrafik, Eintrag in `site.json`), danach baut und committet die App.
-Live geht es mit „Veröffentlichen“.
+**Vergleichen** schreibt nichts auf den Server. Die App liest den Quellordner, listet die nötigen Ordner auf
+dem Server und zeigt eine Vorschau:
 
-OpenSitePilot listet die Produkte aus `site.json` mit je einer Checkbox. „Prüfen“ und „Inhalte
-aktualisieren“ kümmern sich nur um ausgewählte Produkte: Abgewählte fragt „Prüfen“ nicht ab, und Claude
-bekommt sie als „nicht ausgewählt, daran nichts ändern“ genannt. Die Auswahl merkt sich die App in ihren
-Einstellungen, nicht im Website-Repository; welche Repositories OpenReleasePilot verwaltet, ändert sie nicht.
+| Kategorie | Bedeutung |
+|---|---|
+| **Neu** | noch nicht auf dem Server |
+| **Geändert** | weicht vom Server ab. Mit „überschreibt fremde Datei“ markiert, wenn eine Datei überschrieben würde, die diese App nicht hochgeladen hat. Eine seit dem Upload auf dem Server geänderte Datei (andere Größe) ist nicht vorausgewählt |
+| **Wird entfernt** | früher von dieser App hochgeladen, lokal nicht mehr da, und Löschen ist eingeschaltet |
+| **Geschützt** | würde geändert oder entfernt, steht aber auf der Schutzliste, oder der Pfad auf dem Server ist ein Symlink oder keine Datei; nicht auswählbar |
+| **Unverändert** | nichts zu tun |
+| **Nur auf dem Server** | nur zur Information, wird beim normalen Hochladen nie angefasst. Der App unbekannte Ordner werden genannt, aber nicht durchsucht |
 
-**Übernahme beim ersten Start:** Hat OpenSitePilot noch keine eigenen Einstellungen, übernimmt es die von
-OpenReleasePilot: Projektordner, Repo-Ordner, SFTP-Einstellungen samt bestätigtem Server-Schlüssel, die
-Wahl der Update-Aufgaben, abgewählte Produkte und ob beim Start nach Updates gesucht wird. Die Manifeste
-der Uploads (`uploads/`) werden kopiert, der nächste Upload bleibt also inkrementell. Das SFTP-Passwort
-wandert beim ersten Gebrauch aus dem Schlüsselbundeintrag von OpenReleasePilot in den von OpenSitePilot;
-macOS fragt dabei unter Umständen einmal, ob OpenSitePilot diesen Eintrag verwenden darf.
-OpenReleasePilot lässt seine alten Website-Angaben unverändert in seiner `config.json` stehen, die
-Übernahme gelingt also auch später noch. War dort eine Website eingerichtet, zeigt OpenReleasePilot
-einmal einen Hinweis, dass die Website jetzt in OpenSitePilot liegt, mit einem Knopf zur Release-Seite.
+Neue und geänderte Dateien sind vorausgewählt, **auch solche, die eine nicht von dieser App stammende Datei
+überschreiben**; prüfe die Vorschau vor dem ersten Upload in einen Ordner, der schon Inhalt hat. Beim ersten
+Vergleich liest die App gleich große Serverdateien vollständig und vergleicht den Inhalt; identische gelten
+als unverändert und werden nicht erneut hochgeladen.
+
+Dateien oder ganze Ordner auswählen, dann **Hochladen …** und bestätigen. Ausgeführt wird genau der gezeigte
+Plan: Haben sich inzwischen lokale Dateien, Profil oder Server-Einstellungen geändert, lehnt die App ab und
+du vergleichst neu. Die Schutzliste setzt der Kern beim Ausführen durch, nicht nur das Fenster.
+Änderungen, die zwischen Vergleichen und Hochladen auf dem Server passieren, bemerkt die App nicht.
+
+- Jede Datei geht zuerst unter einem temporären Namen (`….ofu-upload`) auf den Server und wird dann
+  umbenannt, HTML- und PHP-Seiten zuletzt. Kann ein Server nicht auf eine vorhandene Datei umbenennen, wird
+  die alte unmittelbar vorher entfernt; dabei entsteht eine kurze Lücke. Scheitert dann das Umbenennen, nennt
+  die Meldung die temporäre Datei, die den Inhalt enthält. Sie bleibt, bis derselbe Pfad wieder erfolgreich
+  hochgeladen wurde.
+- Gelöscht wird erst, wenn alle Uploads gelungen sind.
+- **Abbrechen** stoppt den Lauf; Erledigtes bleibt und wird festgehalten. Temporäre Dateien eines
+  unterbrochenen Laufs räumt der nächste weg. Beim ersten Fehler stoppt der Lauf. Das Fenster während eines
+  Uploads zu schließen fragt vorher; Beenden (Cmd+Q) bricht ihn ab und wartet, bis sein Stand gespeichert ist.
+- **Es gibt keine Sicherung und kein Zurückrollen.** Eine überschriebene oder gelöschte Datei ist weg, wenn
+  du keine Kopie hast.
+
+### Löschen
+
+Mit **Entfernte Dateien löschen** entfernt die App nur Dateien, die sie laut ihrem Stand für dieses Ziel
+selbst hochgeladen hat und die lokal nicht mehr existieren. Sie löscht nie Ordner, spiegelt nie den
+Quellordner und entfernt nie Dateien, die nur identisch auf dem Server vorgefunden wurden, ausgeschlossene
+lokale Dateien oder geschützte Pfade. Eine Datei, deren Größe auf dem Server vom Upload abweicht, wird ohne
+Häkchen angeboten. Eine nur in der Groß-/Kleinschreibung umbenannte Datei oder eine Datei, die zum Ordner
+wurde (oder umgekehrt), wird nicht entfernt: die alte auf dem Server von Hand löschen oder alles neu hochladen. Ein leerer Quellordner wird abgelehnt, damit ein falscher Ordner keine Löschungen plant.
+
+### Alles löschen und neu hochladen
+
+**Alles löschen und neu hochladen …** bringt den Zielordner genau auf den Stand des Quellordners. Nur hier
+löscht die App auch Dateien und Ordner, die sie nicht hochgeladen hat.
+
+- Die App liest zuerst den ganzen Zielordner und zeigt jede Datei, die gelöscht würde. Dateien, die es oft nur
+  auf dem Server gibt (`config.php`, `.env`, `.htaccess`, Datenbankdateien), nennt sie gesondert.
+- Gestartet wird erst, wenn du den Namen des Zielordners eintippst.
+- Erst werden alle Dateien hochgeladen, auch unveränderte, dann wird der Rest gelöscht. Die Website bleibt
+  dabei erreichbar, und nach einem fehlgeschlagenen oder abgebrochenen Upload wird nichts mehr gelöscht. Nur
+  was einer Datei im Weg ist, etwa ein Ordner gleichen Namens, geht vorher.
+- Es bleiben: die Schutzliste, Zielordner anderer Profile auf demselben Server und was nach der Vorschau neu
+  dazukommt. Von Symlinks wird nur der Link gelöscht.
+- Der Hauptordner `/` und der Anmeldeordner `.` sind als Ziel dafür gesperrt.
+- Ausgeschlossene Dateien wie `.env` werden auf dem Server gelöscht, aber nicht neu hochgeladen.
+
+### Prüfung und Verlauf
+
+Nach einem erfolgreichen Upload vergleicht die App per SFTP die Größen der hochgeladenen Dateien. Mit einer
+öffentlichen URL lädt sie diese Dateien zusätzlich herunter und vergleicht sie Byte für Byte; Punkt-Dateien
+und serverseitige Skripte (`php`, `phtml`, `cgi`, `pl`, `asp`, `aspx`, `jsp`) bleiben dabei außen vor, weil
+ein Webserver ihren Quelltext nicht ausliefert. Die Prüfung ist abbrechbar. Der Reiter **Verlauf** hält je
+Profil die letzten 100 Läufe mit Zeit, Anzahl, Größe, Ergebnis und Prüfergebnis fest.
+
+### Sicherheit und Grenzen
+
+- Der Server-Schlüssel wird einmal bestätigt (`SHA256:…`, vergleichen mit
+  `ssh-keyscan -p 22 host | ssh-keygen -lf -`). Ändert er sich später, bricht jede Verbindung ab. Ändern sich
+  Adresse oder Port eines Servers, muss er neu bestätigt werden.
+- Sehr alte Server, die nur Host-Keys mit SHA-1 `ssh-rsa` oder `ssh-dss` anbieten (etwa OpenSSH vor 7.2,
+  manche NAS- oder Embedded-Geräte), werden nicht unterstützt. Unterstützt werden Ed25519-, ECDSA- und
+  RSA-Host-Keys mit `rsa-sha2-256`/`rsa-sha2-512`.
+- Symlinks im Quellordner werden nie verfolgt oder hochgeladen; die Vorschau nennt, was ausgelassen wurde.
+- Ob eine Datei auf dem Server noch passt, beurteilt die App nach dem Stand des letzten Uploads und der
+  Größe. Wurde sie auf dem Server durch anderen Inhalt gleicher Größe ersetzt, fällt das nicht auf; hat sich
+  die Größe geändert, gilt sie als geändert und wird nur überschrieben, wenn du sie anhakst.
+- Hochgeladene Dateien werden mit den Rechten 0644 geschrieben (vorbehaltlich der Server-Einstellungen);
+  frühere Rechte, auch das Ausführungsbit von CGI-Skripten, gehen verloren.
+- Verschachtelte Zielordner zweier Profile oder zwei Schreibweisen desselben Ordners (`www` und
+  `/home/x/www`) werden nicht erkannt. Dafür ist die Schutzliste da.
+- Nicht zwei Instanzen gleichzeitig laufen lassen; die App verhindert es nicht.
+- Der Verbindungsaufbau ist nicht abbrechbar (er endet nach einer Zeitgrenze).
+- Die automatischen Tests laufen nur gegen einen nachgebildeten Server. Eine neue Einrichtung zuerst mit
+  einem Testordner ausprobieren.
+
+### Umstieg von OpenSitePilot
+
+OpenFTPUpload ersetzt OpenSitePilot, die eine Website mit Claude Code aktualisiert, gebaut, gepusht und
+hochgeladen hat. Geblieben ist das Hochladen. OpenSitePilot aktualisiert sich nicht zu OpenFTPUpload:
+OpenFTPUpload von Hand installieren und `OpenSitePilot.app` löschen. Beim ersten Start legt OpenFTPUpload aus
+den SFTP-Einstellungen von OpenSitePilot (oder aus denen von OpenReleasePilot vor 0.5.0) einen Server und ein
+Profil an, mit dem bestätigten Server-Schlüssel und dem Stand früherer Uploads. Der Quellordner bleibt leer:
+Wähle ihn vor dem Vergleichen. Das Passwort wandert beim ersten Gebrauch in den Schlüsselbundeintrag von
+OpenFTPUpload; macOS fragt dabei unter Umständen einmal. Die alten Einstellungsdateien bleiben unverändert.
+Dein Website-Projekt wird nicht angefasst: Baue es selbst, bevor du hochlädst.
 
 ## Geändert gegenüber früheren Versionen
 
+- Nach 0.5.2: **OpenSitePilot ist durch [OpenFTPUpload](#openftpupload) ersetzt.** Keine der Apps
+  aktualisiert, baut oder pusht noch Websites; `site.json` sorgt nur dafür, dass OpenReleasePilot einen Klon
+  als Website-Projekt kennzeichnet. `OpenSitePilot.app` selbst löschen und OpenFTPUpload von Hand
+  installieren.
 - Neu: Analyse der lokalen Kopie, Gedächtnis je Repository und Aufgaben daraus im Pflegedialog
   (siehe [Analyse, Gedächtnis und Aufgaben](#analyse-gedächtnis-und-aufgaben)). Ohne CI ist **Release**
   schon im Dialog gesperrt, nicht erst beim Tag. Ein Repository aus der Verwaltung zu entfernen löscht
   auch seine Analyse und sein Gedächtnis.
-- Seit 0.5.0: Die Website ist in eine eigene App gewandert, **OpenSitePilot**, die im selben Release
-  erscheint (siehe [OpenSitePilot](#opensitepilot-website)). OpenReleasePilot pflegt nur noch
-  Repositories und Inhaltsziele (README, Dokumentation, Wiki): kein Bereich Website, kein Website-Schritt
-  in Aufträgen, keine SFTP-Einstellungen, keine Website-Produkte an den Repositories; ein Klon mit
-  `site.json` heißt **Website-Projekt**. OpenSitePilot übernimmt beim ersten Start die Website- und
-  SFTP-Einstellungen, die Upload-Manifeste und das SFTP-Passwort. Ältere offene Aufträge überspringen
-  ihren Website-Schritt.
+- Seit 0.5.0: Die Website wanderte in eine eigene App, OpenSitePilot, und OpenReleasePilot pflegt nur noch
+  Repositories und Inhaltsziele (README, Dokumentation, Wiki).
 - Die verwalteten Repositories sind eine eigene Liste der App, ausgewählt aus den lokalen Klonen.
   Produkt-Repositories aus `site.json` erscheinen nicht mehr von selbst. Startansicht ist
   **Repositories**.
@@ -491,8 +570,6 @@ einmal einen Hinweis, dass die Website jetzt in OpenSitePilot liegt, mit einem K
   einen Neustart.
 - Lokale Branches löscht die App nur mit Bestätigung durch GitHub und nicht nach einem fehlgeschlagenen
   Abgleich der Kopie.
-- Eine fehlgeschlagene Release-Abfrage hält die Aktualisierung der Website (und **Aktualisieren und veröffentlichen**) an, statt als
-  „nichts Neues“ zu gelten.
 - Seit 0.3.0: Ein Tag braucht eine CI, die für genau den getaggten Commit erfolgreich war; Repositories
   ohne CI bekommen keinen automatischen Tag.
 - Seit 0.4.0: GitLab-Projekte (gitlab.com und eigene Instanzen, Anmeldung über `glab`); die
@@ -500,10 +577,7 @@ einmal einen Hinweis, dass die Website jetzt in OpenSitePilot liegt, mit einem K
 - Seit 0.4.1: Für GitHub und GitLab geht auch ein eigenes Token statt `gh` oder `glab`, abgelegt im
   Schlüsselbund oder in der App (**Einstellungen → Zugänge**); eigene GitLab-Instanzen auch über http.
   Der leere `gitlab.com`-Eintrag, den `glab` immer anlegt, zählt nicht mehr als Instanz.
-- Seit 0.3.5: „Einrichtung“ heißt **Einstellungen**, „Läufe“ heißt **Aufträge**, die Website-Schritte
-  heißen Prüfen, Inhalte aktualisieren, Veröffentlichen und Live-Seite prüfen. „Verbindung testen“
-  speichert nichts mehr; erst „Sichern“ übernimmt die Einstellungen, auch einen dabei bestätigten
-  Server-Schlüssel. Eine ungültige Kostengrenze (0, negativ, kein Betrag) wird abgelehnt, statt die
+- Seit 0.3.5: „Einrichtung“ heißt **Einstellungen** und „Läufe“ heißt **Aufträge**. Eine ungültige Kostengrenze (0, negativ, kein Betrag) wird abgelehnt, statt die
   Grenze still zu entfernen; nur ein leeres Feld entfernt sie. Ein Branch, der beim Löschen schon fehlt,
   gilt als erledigt und macht einen Auftrag nicht mehr „teilweise erfolgreich“. Ein abgeschlossener
   Auftrag wird über „Auftragsverlauf löschen …“ mit Rückfrage entfernt.
@@ -524,36 +598,35 @@ GitHubs Name und ID kommen dazu, wenn GitHub sich fragen lässt (ein privates Re
   standardmäßig `~/Documents/Code`. War keiner gesetzt, nahm die App bisher den Elternordner des
   Website-Projekts; diesen Ordner schreibt sie beim Laden jetzt als eigenen Repo-Ordner fest, es zieht
   also nichts um.
-- **Website-Repo**: steht jetzt in den Einstellungen von OpenSitePilot (siehe
-  [OpenSitePilot](#opensitepilot-website)).
 
 ## Installation
 
-`OpenReleasePilot-<version>.pkg` aus den
-[Releases](https://github.com/bl0rb/OpenReleasePilot/releases) laden (Apple Silicon), dazu
-`OpenSitePilot-<version>.pkg` nur, wenn du eine Website veröffentlichst, und jedes mit der
-`.sha256`-Datei daneben prüfen:
+Das Paket der App, die du brauchst, aus den
+[Releases](https://github.com/bl0rb/OpenReleasePilot/releases) laden (Apple Silicon),
+`OpenReleasePilot-<version>.pkg` oder `OpenFTPUpload-<version>.pkg`, und mit der `.sha256`-Datei daneben
+prüfen:
 
 ```bash
 shasum -a 256 -c OpenReleasePilot-*.pkg.sha256
-shasum -a 256 -c OpenSitePilot-*.pkg.sha256
+shasum -a 256 -c OpenFTPUpload-*.pkg.sha256
 ```
 
-Jedes Paket installiert seine App (`OpenReleasePilot.app`, `OpenSitePilot.app`) nach `/Applications` und
+Jedes Paket installiert seine App (`OpenReleasePilot.app`, `OpenFTPUpload.app`) nach `/Applications` und
 ersetzt eine installierte Version. Die Pakete sind nicht signiert, macOS blockiert sie deshalb beim ersten
 Öffnen; einmal unter **Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen** erlauben oder im
 Terminal installieren:
 
 ```bash
-sudo installer -pkg OpenReleasePilot-0.5.0.pkg -target /
-sudo installer -pkg OpenSitePilot-0.5.0.pkg -target /
+sudo installer -pkg OpenReleasePilot-<version>.pkg -target /
+sudo installer -pkg OpenFTPUpload-<version>.pkg -target /
 ```
 
-Dieselben Pakete lassen sich über Microsoft Intune als „macOS-App (PKG)“ verteilen; dann in den
-Einstellungen „Beim Start nach neuen Versionen suchen“ abschalten.
+Dieselben Pakete lassen sich über Microsoft Intune als „macOS-App (PKG)“ verteilen; dann in der App
+„Beim Start nach neuen Versionen suchen“ abschalten.
 
 Bis Version 0.1.3 hieß die App OpenFTPUpdater-AI. OpenReleasePilot ersetzt `OpenFTPUpdater-AI.app`
-nicht; die alte App nach dem Umstieg löschen (Einstellungen und Passwort werden übernommen, siehe unten).
+nicht; die alte App nach dem Umstieg löschen (die Einstellungen werden übernommen, siehe
+[Datenordner](#datenordner)).
 
 ## Updates der App
 
@@ -566,104 +639,36 @@ SHA-256-Prüfsumme, die GitHub für das Release-Asset veröffentlicht, und gegen
 Releases (`<Paket>.minisig`, geprüft mit dem in die App eingebauten öffentlichen Schlüssel,
 [desktop/update-key.pub](desktop/update-key.pub)), installiert sie hinter der Administrator-Abfrage von
 macOS und startet die App als neue Version neu; ohne Prüfsumme oder gültige Signatur wird abgelehnt.
-Scheitert die Installation, öffnet sich stattdessen der macOS-Installer. Nicht während ein Schritt oder
-Auftrag läuft. Beta-Versionen (`X.Y.Z-beta.N`) gibt es nur über
-**Jetzt nach Beta-Version suchen** unter **Einstellungen → App** oder wenn schon eine Beta installiert ist. Entwicklungs-Builds prüfen nicht.
+Scheitert die Installation, öffnet sich stattdessen der macOS-Installer. Nicht während ein Auftrag oder ein
+Upload läuft. Beta-Versionen (`X.Y.Z-beta.N`) gibt es nur auf Nachfrage (OpenReleasePilot: **Jetzt nach
+Beta-Version suchen** unter **Einstellungen → App**; OpenFTPUpload: **Nach Beta-Version suchen** in der
+Seitenleiste) oder wenn schon eine Beta installiert ist. Entwicklungs-Builds prüfen nicht.
 
 ## Voraussetzungen
 
 - macOS (entwickelt unter macOS 27; der Code ist plattformübergreifendes Tauri, Windows ist ungetestet)
-- Auf dem Rechner: `git` mit Zugriff auf deine Repositories, angemeldetes
+- OpenReleasePilot: `git` mit Zugriff auf deine Repositories, angemeldetes
   [Claude Code](https://claude.com/claude-code), für Pflegeaufträge die angemeldete GitHub-CLI `gh` (sie
   hebt auch das GitHub-API-Limit von 60 auf 5000 Anfragen pro Stunde; das Token nutzt die App selbst,
   gibt es aber nie an Claude Code), für GitLab-Projekte die
   angemeldete GitLab-CLI `glab` (`brew install glab`, dann `glab auth login --hostname <instanz>`). Statt
-  der CLIs geht je Dienst auch ein eigenes Token unter **Einstellungen → Zugänge** von OpenReleasePilot
-- Nur für OpenSitePilot: die angemeldete GitHub-CLI `gh` (ihr Token geht als `GITHUB_TOKEN` an den Build
-  der Website, nie an Claude Code), Node.js/npm (oder was der Build braucht) und ein SFTP-Zugang zum Webspace
+  der CLIs geht je Dienst auch ein eigenes Token unter **Einstellungen → Zugänge**
+- OpenFTPUpload: ein SFTP-Zugang zum Server. Sonst nichts: kein `git`, Claude Code, `gh` oder Node.js
 
 Beide Apps starten aus dem Finder und fragen einmal die Login-Shell nach dem `PATH`, damit
 Werkzeuge aus nvm, Homebrew oder `~/.local/bin` gefunden werden.
 
-## Projektdatei der Website `.openreleasepilot/site.json`
-
-Liegt im Website-Repository und beschreibt Build und beobachtete Produkte; gelesen wird sie von
-OpenSitePilot. Projekte, die vor der
-Umbenennung von OpenFTPUpdater-AI eingerichtet wurden, behalten ihre `.openftpupdater/site.json`; sie
-wird gelesen, solange die neue Datei fehlt.
-
-```json
-{
-  "name": "example.com",
-  "url": "https://example.com",
-  "build": "npm run build",
-  "output": "dist",
-  "addProductSkill": "product-add",
-  "tasks": [
-    { "id": "texts", "label": "Texte", "skill": "site-texts", "effort": "high" },
-    { "id": "screenshots", "label": "Screenshots", "skill": "site-screenshots", "effort": "medium" }
-  ],
-  "failOnOutput": ["[releases]"],
-  "products": [
-    { "id": "app", "name": "App", "repo": "owner/app", "tagPrefix": "v", "documented": "1.2.0", "localPath": "../app" }
-  ],
-  "claude": {
-    "model": "opus",
-    "effort": "high",
-    "maxBudgetUsd": 15,
-    "allowedTools": ["Bash(node scripts/screenshots/*)"],
-    "disallowedTools": []
-  }
-}
-```
-
-| Feld | Bedeutung |
-|---|---|
-| `url` | Öffentliche Adresse; dort liegt die Wurzel der Build-Ausgabe (für Precheck und Verify) |
-| `build`, `output` | Build-Befehl (läuft mit `/bin/sh -c` im Projekt) und sein Ausgabeordner (ein Unterordner des Projekts: kein absoluter Pfad, kein `..`) |
-| `tasks` | Update-Aufgaben, in der App als Häkchen wählbar; je Aufgabe `id`, `label`, `skill` (`.claude/skills/<name>/SKILL.md`), optional `description`, `default` (gewählt, solange nicht abgewählt; Standard `true`), `model` und `effort` |
-| `skill` | Einzelner Update-Skill für Seiten ohne `tasks` |
-| `addProductSkill` | Claude-Code-Skill, der ein Repository als neues Produkt aufnimmt |
-| `failOnOutput` | Zeilen der Build-Ausgabe, die den Build trotz Exit-Code 0 scheitern lassen, z. B. eine Warnung, dass Versionen auf alte Werte zurückgefallen sind |
-| `products[].repo` | GitHub-Repository, dessen neuestes Release (ohne Pre-Releases) beobachtet wird |
-| `products[].documented` | Release, den die Inhalte beschreiben; der Skill setzt ihn nach dem Update hoch |
-| `products[].tagPrefix` | `v` bei Tags wie `v1.2.0`, leer bei `1.2.0` |
-| `products[].localPath` | Lokaler Klon relativ zum Projekt; Claude liest ihn über `git -C`, ändert ihn nie |
-| `claude.model`, `claude.effort` | Standard-Modell-Alias (`opus`, `sonnet`, `haiku`, `fable`) und Effort (`low` … `max`) für jeden Claude-Lauf von OpenSitePilot |
-| `claude.maxBudgetUsd` | Kostengrenze je Claude-Lauf von OpenSitePilot (`--max-budget-usd`) |
-| `claude.allowedTools` | Ergänzt die Freigabeliste der App (siehe unten); CLI-Flags und ein uneingeschränktes `Bash` werden abgelehnt |
-
-Das eigentliche Wissen steckt im Skill: wo die Produkttexte stehen, wie Screenshots entstehen,
-welche Aussagen nie gemacht werden dürfen. Claude liest ihn bei jedem Update.
-
-## Update-Aufgaben und Modelle
-
-Jede gewählte Aufgabe läuft als eigene Claude-Code-Sitzung, in der Reihenfolge von `tasks`, mit
-eigenem Skill, Modell und Effort; die App committet am Ende einmal. Kleine Aufgaben-Skills halten
-jeden Lauf fokussiert, und Regeln für alle (Quellen, Stil, was nie behauptet werden darf) gehören in
-die `CLAUDE.md` des Projekts, die Claude Code bei jedem Lauf liest. In der App hat jede Aufgabe ein
-Häkchen und eine Modellwahl; beides bleibt gespeichert.
-
-Das Modell ist ein Claude-Code-Alias, der auf das neueste Modell seiner Familie zeigt, soweit das
-installierte Claude Code es kennt. Deshalb führt die App vor Claude-Läufen `claude update` aus
-(höchstens alle sechs Stunden); das Log zeigt die Version und am Anfang jedes Laufs das genaue Modell:
-
-| Alias | Modell (Okt. 2026) | API-Preis je 1 Mio. Token (Eingabe / Ausgabe) | Einsatz |
-|---|---|---|---|
-| `opus` | Claude Opus 5.5 | 4 $ / 20 $ | Standard: öffentliche Produktaussagen in zwei Sprachen brauchen Genauigkeit |
-| `sonnet` | Claude Sonnet 5.5 | 2 $ / 10 $ | Einen Versuch wert bei mechanischen Aufgaben wie Screenshots und Grafiken |
-| `haiku` | Claude Haiku 5.5 | siehe Preisliste von Anthropic | Kleine, klar per Skript vorgegebene Aufgaben |
-| `fable` | Claude Fable 5.1 | 10 $ / 50 $ | Nur wenn Opus nicht reicht, etwa bei einer neuen Produktseite |
-
-Effort ist der erste Hebel: `high` für Texte und Konsistenzprüfung, `medium` für Screenshots und
-Grafiken. Bei Anmeldung mit einem Claude-Abo sind die angezeigten Kosten ein rechnerischer API-Preis;
-die Läufe zählen stattdessen gegen die Nutzungsgrenzen des Abos.
+## Claude-Modelle und Kosten
 
 Pflegeaufträge von OpenReleasePilot nutzen das im Auftrag gewählte Modell (ein Inhaltsziel kann ein
 eigenes setzen), sonst die Vorgabe unter **Einstellungen → Allgemein → Ausführungsregeln**, sonst den
-Standard von Claude Code; die Kostengrenze je Lauf ebenso. `claude.model` und `claude.maxBudgetUsd` der
-Website gelten dafür nicht mehr. Die Kostengrenze ist ein Betrag in
-USD größer als 0 (Komma oder Punkt); ein leeres Feld heißt: keine eigene Grenze der App.
+Standard von Claude Code; die Kostengrenze je Lauf ebenso. Die Kostengrenze ist ein Betrag in USD größer
+als 0 (Komma oder Punkt); ein leeres Feld heißt: keine eigene Grenze der App. Das Modell ist ein
+Claude-Code-Alias (`opus`, `sonnet`, `haiku`, `fable`), der auf das neueste Modell seiner Familie zeigt,
+soweit das installierte Claude Code es kennt; deshalb führt die App vor Claude-Läufen `claude update` aus
+(höchstens alle sechs Stunden). Bei Anmeldung mit einem Claude-Abo sind die angezeigten Kosten ein
+rechnerischer API-Preis; die Läufe zählen stattdessen gegen die Nutzungsgrenzen des Abos. OpenFTPUpload
+nutzt Claude nicht.
 
 ## Was Claude darf
 
@@ -679,49 +684,8 @@ wird abgelehnt, und abgelehnte Aufrufe stehen nach dem Lauf im Log. Jede Art von
 - **Inhalte (README, Dokumentation, Wiki):** Dateien im Arbeitsordner der App (dem Klon des Ziels) lesen
   und bearbeiten, die festgehaltenen Quellen daneben lesen; Skills. Keine Shell, kein Web, nichts in
   `.git`, `.github`, `.gitlab` oder `.gitlab-ci.yml`. Was zählt, entscheidet danach die App (siehe Inhaltsziele).
-- **Website-Update (OpenSitePilot):** wie folgt.
 
-Für die Website läuft Claude Code in OpenSitePilot als `claude -p … --permission-mode acceptEdits` im
-Projektordner:
-
-- Dateien im Projekt lesen, durchsuchen, bearbeiten und schreiben; Skills nutzen
-- git nur lesend, im Projekt und in anderen Repositories über `git -C <Pfad> log|show|diff|tag|describe|ls-tree|fetch --tags`
-- `gh release list|view`, `grep`, `ls`, der Build-Befehl des Projekts
-- was `claude.allowedTools` in site.json ergänzt
-
-Immer abgelehnt: `git push`, `git commit`, `git reset`, `git checkout`, `rm`. Committen,
-pushen und hochladen macht die App. Abgelehnte Aufrufe stehen nach dem Lauf in der Übersicht,
-damit die Freigabeliste bewusst erweitert werden kann.
-
-Claude bekommt kein `GITHUB_TOKEN`. Nach jedem Lauf lädt die App `site.json` neu und stoppt vor Build,
-Commit und Upload, wenn sich `build`, `output` oder `claude.allowedTools`/`disallowedTools` geändert
-haben; ein Lauf kann seine eigenen Rechte so nicht erweitern. Neue Produkte anlegen ist davon nicht
-betroffen.
-
-## Upload
-
-Hochgeladen wird von OpenSitePilot.
-
-- Das Passwort (oder die Passphrase eines Schlüssels) liegt im Schlüsselbund des Systems, nie in
-  einer Datei oder im Repository. SSH-Schlüssel werden ebenfalls unterstützt.
-- Der Server-Schlüssel wird einmal bestätigt (`SHA256:…`, vergleichen mit
-  `ssh-keyscan -p 22 host | ssh-keygen -lf -`); ändert er sich später, bricht jede Verbindung ab.
-  „Verbindung testen“ in den Einstellungen prüft die Eingaben des Dialogs, ohne sie zu speichern; einen
-  dort bestätigten Schlüssel übernimmt erst „Sichern“.
-- Sehr alte Server, die nur Host-Keys mit SHA-1 `ssh-rsa` oder `ssh-dss` anbieten (etwa OpenSSH vor
-  7.2, manche NAS- oder Embedded-Geräte), werden nicht mehr unterstützt; die Verbindung scheitert dann
-  beim SSH-Handshake mit einem Hinweis darauf. Unterstützt werden Ed25519-, ECDSA- und RSA-Host-Keys mit
-  `rsa-sha2-256`/`rsa-sha2-512`.
-- Die App merkt sich je Ziel ein Manifest des letzten Uploads (Pfad, Größe, SHA-256) in ihrem
-  Datenordner. Hochgeladen werden nur neue oder geänderte Dateien, Assets vor Seiten, jeweils unter
-  einem temporären Namen und dann umbenannt, damit Besucher nie halbe Dateien bekommen. Gelöscht
-  werden nur Dateien, die die App selbst hochgeladen hat; andere Dateien auf dem Server (andere
-  Domains, `.htaccess`, …) bleiben unberührt.
-- Hochgeladen wird immer der Ausgabeordner aus `site.json` (`"output"`, z. B. `dist` oder `build/public`).
-- „Alles neu hochladen“ im Ergebnis von „Veröffentlichen“ lädt jede Datei des Builds hoch, auch
-  unveränderte, etwa wenn auf dem Server Dateien fehlen oder von anderswo überschrieben wurden.
-  Gelöscht wird dabei nichts anderes als beim normalen Upload.
-- Hochgeladen wird nur ein committeter, sauberer Stand, und nur wenn er nicht hinter `origin` liegt.
+## Datenordner
 
 Jede App hat ihren eigenen Datenordner, ohne Geheimnisse:
 
@@ -729,27 +693,26 @@ Jede App hat ihren eigenen Datenordner, ohne Geheimnisse:
   Repositories, Inhaltsziele, Einstellungen der Zugänge), `jobs/` (je Pflegeauftrag eine Datei und ein Log;
   die 50 neuesten abgeschlossenen bleiben), `content.json` (welchen Stand jedes Inhaltsziel zuletzt
   erreicht hat) und `work/` (die Arbeitsordner offener Aufträge, entfernt, sobald ein Auftrag beendet ist).
-- **OpenSitePilot**, `~/Library/Application Support/OpenSitePilot/`: `config.json` (Website- und
-  SFTP-Einstellungen) und `uploads/` (die Manifeste der Uploads).
+- **OpenFTPUpload**, `~/Library/Application Support/OpenFTPUpload/`: `config.json` (Server und Profile),
+  `uploads/` (je Ziel der Stand der hochgeladenen Dateien: Pfad, Größe, SHA-256) und `history/` (die Läufe je
+  Profil). Ein Profil zu löschen entfernt seinen Verlauf; der Stand seines Ziels bleibt.
 
-Beim ersten Start nach der Umbenennung übernimmt OpenReleasePilot den Ordner `OpenFTPUpdater-AI` und das
-unter dem alten Namen gespeicherte SFTP-Passwort; macOS fragt dabei unter Umständen einmal, ob
-OpenReleasePilot diesen Schlüsselbundeintrag verwenden darf.
+Beim ersten Start nach der Umbenennung übernimmt OpenReleasePilot den Ordner `OpenFTPUpdater-AI`.
 
 ## Bauen
 
 ```bash
 cd desktop
 npm ci
-scripts/build-pkg.sh releasepilot   # oder: scripts/build-pkg.sh sitepilot
+scripts/build-pkg.sh releasepilot   # oder: scripts/build-pkg.sh ftpupload
 ```
 
 `scripts/build-pkg.sh` baut den Installer wie die CI: `dist/<App>-<version>.pkg` mit `.sha256`-Datei,
-ohne Argument für OpenReleasePilot (`VERSION=0.5.0 scripts/build-pkg.sh sitepilot`). Die Tauri-CLI läuft
-dabei im Ordner der App (`desktop/src-tauri` bzw. `desktop/sitepilot`), weil sich beide Apps einen
+ohne Argument für OpenReleasePilot (`VERSION=0.5.0 scripts/build-pkg.sh ftpupload`). Die Tauri-CLI läuft
+dabei im Ordner der App (`desktop/src-tauri` bzw. `desktop/ftpupload`), weil sich beide Apps einen
 Workspace teilen. Die App liegt danach unter `desktop/target/release/bundle/macos/<App>.app` (ad-hoc
 signiert). Während der Entwicklung: `cd desktop/src-tauri && npx tauri dev` bzw.
-`cd desktop/sitepilot && npx tauri dev`. Tests: `cargo test --workspace`; Tests, die
+`cd desktop/ftpupload && npx tauri dev`. Tests: `cargo test --workspace`; Tests, die
 GitHub lesen oder Claude ausführen (ein paar Cent), sind als `ignored` markiert und laufen mit
 `cargo test -p openreleasepilot-core -- --ignored`; keiner davon schreibt in ein echtes Repository.
 
@@ -762,12 +725,12 @@ signiert und das Paket unsigniert.
 Proc-Macro-Bibliotheken, die sich nicht laden ließen („mis-aligned LINKEDIT string pool“).
 
 ```
-desktop/core        Rust-Bibliothek beider Apps: Einstellungen, Repositories, Pflegeregeln, Inhaltsziele,
-                    Aufträge, site.json, Shell/PATH, git, GitHub, GitLab, Claude, SFTP, Manifest, Verify, Updates
+desktop/core        Rust-Bibliothek beider Apps: Repositories, Pflegeregeln, Inhaltsziele, Aufträge,
+                    Shell/PATH, GitHub, GitLab, Claude, Uploads (upload/), SFTP, HTTP-Prüfung, Updates
 desktop/src-tauri   OpenReleasePilot: Zustand, Befehle, Durchläufe der Aufträge, Symbol in der Menüleiste
-desktop/sitepilot   OpenSitePilot: Zustand, Befehle, die vier Website-Schritte
+desktop/ftpupload   OpenFTPUpload: Zustand, Befehle, Vergleichen und Hochladen
 desktop/ui          Web-Oberfläche beider Apps ohne Build-Schritt: index.html + releasepilot.js (OpenReleasePilot),
-                    site.html + sitepilot.js (OpenSitePilot), common.js und style.css gemeinsam
+                    upload.html + ftpupload.js (OpenFTPUpload), common.js und style.css gemeinsam
 ```
 
 ## CI und Releases
@@ -776,7 +739,7 @@ desktop/ui          Web-Oberfläche beider Apps ohne Build-Schritt: index.html +
   Apple Silicon): `cargo test --workspace`, `node --check` für jede `ui/*.js` und den Build beider Pakete.
 - `.github/workflows/release.yml`: Ein Tag `X.Y.Z` (oder `X.Y.Z-beta.N` für ein Pre-Release) baut beide
   Apps mit dieser Version, signiert beide `.pkg` mit minisign und veröffentlicht ein GitHub-Release mit
-  `OpenReleasePilot-<version>.pkg` und `OpenSitePilot-<version>.pkg`, je mit Prüfsumme und `.minisig`. Das
+  `OpenReleasePilot-<version>.pkg` und `OpenFTPUpload-<version>.pkg`, je mit Prüfsumme und `.minisig`. Das
   Paket von OpenReleasePilot wird zuerst hochgeladen: Versionen vor der Trennung nehmen die erste `.pkg`
   eines Releases und bekommen so weiter OpenReleasePilot. Veröffentlicht wird erst nach grünen Tests und grünem Build, und nur mit dem
   Repository-Secret `MINISIGN_SECRET_KEY` (der geheime Schlüssel zu `desktop/update-key.pub`); ohne

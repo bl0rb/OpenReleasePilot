@@ -3,8 +3,10 @@ use std::sync::OnceLock;
 
 /// The repository app; the default identity of a process.
 pub const APP_NAME: &str = "OpenReleasePilot";
-/// The website app: build, upload, live check.
-pub const SITE_APP_NAME: &str = "OpenSitePilot";
+/// The upload app: finished folders to web servers by SFTP; replaces the website app.
+pub const UPLOAD_APP_NAME: &str = "OpenFTPUpload";
+/// The former website app; its upload settings and keychain entries are taken over.
+pub const LEGACY_SITE_APP_NAME: &str = "OpenSitePilot";
 /// Name before the rename; its data folder and keychain entries are taken over.
 pub const LEGACY_APP_NAME: &str = "OpenFTPUpdater-AI";
 
@@ -40,11 +42,6 @@ pub fn migrate_legacy_data() {
 
 pub fn config_file() -> PathBuf {
     data_dir().join("config.json")
-}
-
-/// One manifest per upload target, see `manifest::last_upload_file`.
-pub fn uploads_dir() -> PathBuf {
-    data_dir().join("uploads")
 }
 
 /// `/Users/me/Code/site` → `~/Code/site` for display.
