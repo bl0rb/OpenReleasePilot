@@ -257,32 +257,6 @@ pub fn repo_info(repo: &str) -> Result<RepoInfo> {
     RepoInfo::from_json(&json).context("Antwort von GitHub unvollständig")
 }
 
-/// Repositories the signed-in gh user can reach (own, collaborator, organizations), newest push
-/// first; includes private ones. Needs `gh auth login`.
-pub fn user_repos() -> Result<Vec<RepoInfo>> {
-    if token().is_none() {
-        bail!("Für die Liste deiner Repositories bei GitHub anmelden: gh auth login oder ein eigenes Token in den Einstellungen");
-    }
-    let mut repos = Vec::new();
-    for page in 1..=5 {
-        let json = get(&format!("user/repos?per_page=100&page={page}&sort=pushed&affiliation=owner,collaborator,organization_member"))?
-            .unwrap_or_default();
-        let batch: Vec<RepoInfo> = json.as_array().into_iter().flatten().filter_map(RepoInfo::from_json).collect();
-        let full = batch.len() == 100;
-        repos.extend(batch);
-        if !full {
-            break;
-        }
-    }
-    Ok(repos)
-}
-
-/// Public repositories of a user or organization, newest push first (up to 100).
-pub fn owner_repos(owner: &str) -> Result<Vec<RepoInfo>> {
-    let json = get(&format!("users/{owner}/repos?per_page=100&type=owner&sort=pushed"))?.unwrap_or_default();
-    Ok(json.as_array().into_iter().flatten().filter_map(RepoInfo::from_json).collect())
-}
-
 /// Compares dotted versions numerically (`1.10.0` > `1.9.0`); pre-release suffixes are ignored.
 pub fn is_newer(candidate: &str, current: &str) -> bool {
     let parse = |v: &str| -> Vec<u64> {

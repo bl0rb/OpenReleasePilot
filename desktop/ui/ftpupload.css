@@ -1,0 +1,38 @@
+/* OpenFTPUpload only; everything else comes from style.css. */
+.up-sidebar-item span:not(.nav-badge) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up-stack { display: flex; flex-direction: column; gap: 10px; }
+.up-filters { display: flex; flex-wrap: wrap; align-self: flex-start; }
+
+.up-progress { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.up-progress progress { width: 100%; accent-color: var(--accent-fill); }
+.up-path { max-width: 100%; min-height: 1.45em; }
+
+/* The file tree of a plan. */
+.up-tree { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.up-line { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 30px; padding: 3px 10px; border-top: 1px solid var(--border); }
+.up-line:first-child { border-top: 0; }
+.up-line:hover { background: var(--row-hover); }
+.up-line > * { flex: none; }
+.up-line input { margin: 0; }
+.up-slot { width: 15px; }
+.up-line > .up-name { flex: 0 1 auto; min-width: 60px; }
+.up-line > .up-reason { flex: 0 1 auto; min-width: 0; }
+.up-line > .up-size { margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.up-toggle { width: 18px; height: 22px; padding: 0; justify-content: center; background: none; }
+.up-toggle::before { content: ""; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.up-toggle[aria-expanded=true]::before { transform: rotate(45deg); }
+.up-indent { width: 18px; }
+
+/* Selection and upload stay reachable below a long list (main has 32px bottom padding). */
+.up-footer { position: sticky; bottom: -32px; display: flex; align-items: center; gap: 8px; padding: 10px 0 14px; border-top: 1px solid var(--border); background: var(--bg); }
+
+.up-run { display: flex; flex-direction: column; gap: 8px; }
+.up-run-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.up-problems { margin: 0; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere; }
+.up-list { display: flex; flex-direction: column; gap: 8px; }
+.up-server { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.up-server:last-child { border-bottom: 0; }
+.up-server > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* Replacing the whole target folder. */
+.up-replace-text { display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }

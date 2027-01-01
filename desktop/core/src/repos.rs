@@ -3,8 +3,8 @@
 //! a health state with its reasons, and the care actions that are possible.
 //!
 //! A repository is identified by `owner/name`, case-insensitive (and GitHub's id where known).
-//! Websites and what they document are OpenSitePilot's. Facts carry when they were read and which part failed, so "0 PRs",
-//! "not asked" and "query failed" stay apart, and nothing old or incomplete ever reads as healthy.
+//! Facts carry when they were read and which part failed, so "0 PRs", "not asked" and "query
+//! failed" stay apart, and nothing old or incomplete ever reads as healthy.
 //! Nothing in this module writes: no GitHub write, no git command.
 
 use crate::config::{Config, ManagedRepo, ReleaseRule};
@@ -54,8 +54,7 @@ pub struct RepoTarget {
     /// Key of the managed repository whose release publishes this one; `None` = none.
     pub released_by: Option<String>,
     pub local: LocalCopy,
-    /// It is a website project (its clone has `.openreleasepilot/site.json`), which OpenSitePilot
-    /// builds and pushes to directly.
+    /// It is a website project: its clone has `.openreleasepilot/site.json`.
     pub website: bool,
 }
 

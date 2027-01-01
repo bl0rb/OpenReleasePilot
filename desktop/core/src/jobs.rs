@@ -9,7 +9,7 @@
 //! - `target:<id>`: a README/documentation or wiki change, prepared, shown, approved, published.
 //! - `task:<repo>:<task>`: a task of the catalog that the profile offered (e.g. a Dependabot
 //!   configuration), prepared in the work folder, shown, approved, delivered as a pull request.
-//! - `website`: the website's update of jobs from before OpenSitePilot; only read, never run again.
+//! - `website`: the website's update of jobs from earlier versions; only read, never run again.
 //!
 //! Each job is a file of its own, written atomically after every change, so a restart forgets no
 //! result and starts nothing by itself. A write that had begun when the app stopped is marked
@@ -55,7 +55,7 @@ pub struct JobOptions {
     pub prepare_release: bool,
     /// Content targets, each with the basis chosen for this job.
     pub targets: Vec<TargetChoice>,
-    /// Jobs from before OpenSitePilot updated and published the website as the last step; read
+    /// Jobs of earlier versions updated and published the website as the last step; read
     /// only, a new job never does.
     pub website: bool,
     /// Model alias for Claude's runs; empty = the app's default.
@@ -363,7 +363,7 @@ pub struct Status {
 
 /// What a website step of an older job says now.
 pub const WEBSITE_MOVED: &str =
-    "Die Website aktualisiert und veröffentlicht jetzt OpenSitePilot; ein vorbereiteter Commit liegt unveröffentlicht im Website-Projekt";
+    "Websites werden nicht mehr automatisch aktualisiert; ein vorbereiteter Commit liegt unveröffentlicht im Website-Projekt";
 
 /// What a job can be made of: the repositories with their release rules and the targets, and the
 /// profiles of the repositories (by key) that decide which catalog tasks are offered.
@@ -394,7 +394,7 @@ pub fn make(id: &str, now: u64, repos: &[String], options: &JobOptions, scope: &
         return Err("Kein Repository gewählt".into());
     }
     if options.website {
-        return Err("Die Website aktualisiert und veröffentlicht jetzt OpenSitePilot".into());
+        return Err("Websites werden nicht mehr automatisch aktualisiert".into());
     }
     let mut steps = Vec::new();
     if options.care() {
@@ -1296,7 +1296,7 @@ mod tests {
         let docs = make("j2", 100, &["o/app".into()], &only_docs, &scope).unwrap();
         assert_eq!(docs.steps.len(), 1, "a README without care or release");
         assert!(docs.steps[0].after.is_empty());
-        assert!(make("j3", 100, &["o/app".into()], &JobOptions { website: true, ..JobOptions::default() }, &scope).is_err(), "the website is OpenSitePilot's");
+        assert!(make("j3", 100, &["o/app".into()], &JobOptions { website: true, ..JobOptions::default() }, &scope).is_err(), "websites are not updated any more");
         assert!(make("j4", 100, &["o/lib".into()], &JobOptions { release: true, ..JobOptions::default() }, &scope).is_err(), "no release rule");
         assert!(make("j5", 100, &["o/other".into()], &only_docs, &scope).is_err(), "unmanaged");
         assert!(make("j6", 100, &["o/site".into()], &only_docs, &scope).is_err(), "t1 is not fed by o/site");

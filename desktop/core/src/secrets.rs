@@ -1,44 +1,44 @@
-//! The SFTP password (or key passphrase) in the system keychain, never in a file.
+//! SFTP passwords (or key passphrases) in the system keychain, never in a file.
 
-use crate::config::SftpConfig;
-use crate::paths::{app_name, APP_NAME, LEGACY_APP_NAME};
+use crate::paths::{app_name, APP_NAME, LEGACY_APP_NAME, LEGACY_SITE_APP_NAME};
 use anyhow::{Context, Result};
 
-fn entry(sftp: &SftpConfig) -> Result<keyring::Entry> {
-    keyring::Entry::new(app_name(), &sftp.secret_account()).context("Schlüsselbund nicht verfügbar")
+fn entry(account: &str) -> Result<keyring::Entry> {
+    keyring::Entry::new(app_name(), account).context("Schlüsselbund nicht verfügbar")
 }
 
-/// Where the password was kept before: by OpenReleasePilot (before OpenSitePilot took the website
-/// over) and by the app under its old name.
-fn earlier(sftp: &SftpConfig) -> impl Iterator<Item = keyring::Entry> + '_ {
-    [APP_NAME, LEGACY_APP_NAME]
+/// Where the password was kept before: by OpenSitePilot, by OpenReleasePilot (before that took the
+/// website over) and by the app under its old name.
+fn earlier(account: &str) -> impl Iterator<Item = keyring::Entry> + '_ {
+    // Newest first: an older entry may hold a password that was replaced since.
+    [LEGACY_SITE_APP_NAME, APP_NAME, LEGACY_APP_NAME]
         .into_iter()
         .filter(|name| *name != app_name())
-        .filter_map(|name| keyring::Entry::new(name, &sftp.secret_account()).ok())
+        .filter_map(|name| keyring::Entry::new(name, account).ok())
 }
 
-pub fn get(sftp: &SftpConfig) -> Option<String> {
-    if let Ok(secret) = entry(sftp).ok()?.get_password() {
+pub fn load(account: &str) -> Option<String> {
+    if let Ok(secret) = entry(account).ok()?.get_password() {
         return Some(secret);
     }
     // Saved under another app name: move it over once.
-    let (old, secret) = earlier(sftp).find_map(|old| old.get_password().ok().map(|secret| (old, secret)))?;
-    if set(sftp, &secret).is_ok() {
+    let (old, secret) = earlier(account).find_map(|old| old.get_password().ok().map(|secret| (old, secret)))?;
+    if store(account, &secret).is_ok() {
         let _ = old.delete_credential();
     }
     Some(secret)
 }
 
-pub fn set(sftp: &SftpConfig, secret: &str) -> Result<()> {
-    entry(sftp)?.set_password(secret).context("Passwort konnte nicht im Schlüsselbund gespeichert werden")
+pub fn store(account: &str, secret: &str) -> Result<()> {
+    entry(account)?.set_password(secret).context("Passwort konnte nicht im Schlüsselbund gespeichert werden")
 }
 
-pub fn delete(sftp: &SftpConfig) -> Result<()> {
-    // Otherwise `get` would bring a not yet moved entry back.
-    for old in earlier(sftp) {
+pub fn remove(account: &str) -> Result<()> {
+    // Otherwise `load` would bring a not yet moved entry back.
+    for old in earlier(account) {
         let _ = old.delete_credential();
     }
-    match entry(sftp)?.delete_credential() {
+    match entry(account)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(e).context("Passwort konnte nicht entfernt werden"),
     }

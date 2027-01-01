@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "OpenSitePilot",
-  "mainBinaryName": "OpenSitePilot",
+  "productName": "OpenFTPUpload",
+  "mainBinaryName": "OpenFTPUpload",
   "version": "0.5.2",
-  "identifier": "io.github.bl0rb.opensitepilot",
+  "identifier": "io.github.bl0rb.openftpupload",
   "build": {
     "frontendDist": "../ui"
   },
@@ -13,8 +13,8 @@
     "windows": [
       {
         "label": "main",
-        "title": "OpenSitePilot",
-        "url": "site.html",
+        "title": "OpenFTPUpload",
+        "url": "upload.html",
         "width": 1080,
         "height": 800,
         "minWidth": 860,
@@ -35,7 +35,7 @@
     ],
     "category": "DeveloperTool",
     "copyright": "© 2026 bl0rb · MIT License · github.com/bl0rb/OpenReleasePilot",
-    "shortDescription": "Update a static website with Claude Code, build it and publish it by SFTP",
+    "shortDescription": "Upload finished folders to web servers by SFTP",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

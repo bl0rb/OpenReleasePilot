@@ -1,5 +1,6 @@
-//! The apps' own settings: `Config` of OpenReleasePilot, `SiteConfig` of OpenSitePilot, each in the
-//! data folder of its app. Never contains secrets: the SFTP password lives in the keychain (`secrets`).
+//! OpenReleasePilot's settings, in its data folder (OpenFTPUpload has its own, see `upload::model`).
+//! Never contains secrets: tokens live in the keychain. The website and SFTP settings of earlier
+//! versions are kept unchanged, so OpenFTPUpload can take them over.
 
 use crate::paths;
 use anyhow::{Context, Result};
@@ -45,23 +46,6 @@ impl Default for SftpConfig {
             host_key: String::new(),
             secret_saved: false,
         }
-    }
-}
-
-impl SftpConfig {
-    pub fn is_complete(&self) -> bool {
-        !self.host.trim().is_empty()
-            && !self.user.trim().is_empty()
-            && !self.remote_dir.trim().is_empty()
-            && match self.auth {
-                AuthKind::Password => self.secret_saved,
-                AuthKind::Key => !self.key_path.trim().is_empty(),
-            }
-    }
-
-    /// Keychain account for the password or key passphrase.
-    pub fn secret_account(&self) -> String {
-        format!("sftp:{}@{}:{}", self.user.trim(), self.host.trim(), self.port)
     }
 }
 
@@ -160,8 +144,8 @@ pub struct Config {
     pub max_budget_usd: Option<f64>,
     /// Folder that holds the local clones; empty = `~/Documents/Code` or the home folder.
     pub workspace_dir: String,
-    /// Website settings of versions before OpenSitePilot: no longer used here, kept unchanged so
-    /// that OpenSitePilot can take them over whenever it is first started.
+    /// Website settings of versions before 0.5: no longer used here, kept unchanged so that
+    /// OpenFTPUpload can take the upload target over whenever it is first started.
     pub project_dir: String,
     pub sftp: SftpConfig,
     pub tasks: std::collections::BTreeMap<String, TaskChoice>,
@@ -240,11 +224,11 @@ impl Config {
 
     /// Where clones are searched and created.
     pub fn workspace(&self) -> PathBuf {
-        workspace(&self.workspace_dir, "")
+        workspace(&self.workspace_dir)
     }
 
     /// Clones used to be looked for next to the website project when no folder was set; keeps
-    /// that folder now that the website settings belong to OpenSitePilot.
+    /// that folder now that the website is no longer configured here.
     fn settle(mut self) -> Self {
         if self.workspace_dir.trim().is_empty() {
             if let Some(parent) = project_parent(&self.project_dir) {
@@ -260,13 +244,10 @@ fn project_parent(project_dir: &str) -> Option<PathBuf> {
     (!project.is_empty()).then(|| paths::expand_home(project).parent().map(PathBuf::from)).flatten()
 }
 
-/// The folder set, else the project's parent, else `~/Documents/Code` if it exists, else home.
-fn workspace(workspace_dir: &str, project_dir: &str) -> PathBuf {
+/// The folder set, else `~/Documents/Code` if it exists, else home.
+fn workspace(workspace_dir: &str) -> PathBuf {
     if !workspace_dir.trim().is_empty() {
         return paths::expand_home(workspace_dir.trim());
-    }
-    if let Some(parent) = project_parent(project_dir) {
-        return parent;
     }
     let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
     let code = home.join("Documents").join("Code");
@@ -274,46 +255,6 @@ fn workspace(workspace_dir: &str, project_dir: &str) -> PathBuf {
         code
     } else {
         home
-    }
-}
-
-/// The settings of OpenSitePilot: the website project, its upload target and the choices for it.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-pub struct SiteConfig {
-    /// Local clone of the website repository (contains `.openreleasepilot/site.json`).
-    pub project_dir: String,
-    /// Folder that holds the local clones of the products; empty = the project's parent.
-    pub workspace_dir: String,
-    pub sftp: SftpConfig,
-    /// Task id → choice.
-    pub tasks: std::collections::BTreeMap<String, TaskChoice>,
-    /// Product ids (site.json) the user turned off: Precheck and Update leave them alone.
-    pub skipped_products: std::collections::BTreeSet<String>,
-    /// No look for a new version of the app at start (e.g. when IT distributes it).
-    pub no_update_check: bool,
-}
-
-impl SiteConfig {
-    pub fn product_enabled(&self, id: &str) -> bool {
-        !self.skipped_products.contains(id)
-    }
-
-    /// Where clones are searched and created.
-    pub fn workspace(&self) -> PathBuf {
-        workspace(&self.workspace_dir, &self.project_dir)
-    }
-
-    /// The website settings OpenReleasePilot kept before OpenSitePilot existed.
-    pub fn from_release_pilot(old: &Config) -> Self {
-        Self {
-            project_dir: old.project_dir.clone(),
-            workspace_dir: old.workspace_dir.clone(),
-            sftp: old.sftp.clone(),
-            tasks: old.tasks.clone(),
-            skipped_products: old.skipped_products.clone(),
-            no_update_check: old.no_update_check,
-        }
     }
 }
 
@@ -335,39 +276,6 @@ pub fn load() -> Config {
 
 pub fn save(config: &Config) -> Result<()> {
     write(&paths::config_file(), config)
-}
-
-/// OpenSitePilot's settings. On its first start (no settings file yet) it takes over the website
-/// settings and the upload manifests OpenReleasePilot kept, so the next upload stays incremental.
-pub fn load_site() -> SiteConfig {
-    let file = paths::config_file();
-    if file.exists() {
-        return read(&file);
-    }
-    let old_dir = paths::data_dir_of(paths::APP_NAME);
-    let old: Config = read(&old_dir.join("config.json"));
-    let site = SiteConfig::from_release_pilot(&old);
-    if !site.project_dir.trim().is_empty() || !site.sftp.host.trim().is_empty() {
-        copy_dir(&old_dir.join("uploads"), &paths::uploads_dir());
-        let _ = save_site(&site);
-    }
-    site
-}
-
-pub fn save_site(config: &SiteConfig) -> Result<()> {
-    write(&paths::config_file(), config)
-}
-
-/// Copies the files of `from` that `to` does not have yet; best effort.
-fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
-    let Ok(entries) = fs::read_dir(from) else { return };
-    let _ = fs::create_dir_all(to);
-    for entry in entries.flatten() {
-        let target = to.join(entry.file_name());
-        if entry.path().is_file() && !target.exists() {
-            let _ = fs::copy(entry.path(), target);
-        }
-    }
 }
 
 /// The cost limit as typed: empty = none; otherwise a finite positive amount, with a decimal point
@@ -401,23 +309,15 @@ mod tests {
     }
 
     #[test]
-    fn the_website_settings_move_to_opensitepilot_and_clones_stay_where_they_were() {
+    fn clones_stay_where_they_were_and_the_old_upload_settings_are_kept() {
         let old: Config = serde_json::from_str(
-            r#"{"projectDir":"/code/site","sftp":{"host":"h","user":"u","remoteDir":"/www","secretSaved":true},
-                "tasks":{"texts":{"enabled":false}},"skippedProducts":["beta"],"repositories":[{"repo":"o/a"}]}"#,
+            r#"{"projectDir":"/code/site","sftp":{"host":"h","user":"u","remoteDir":"/www","secretSaved":true},"repositories":[{"repo":"o/a"}]}"#,
         )
         .unwrap();
-        let site = SiteConfig::from_release_pilot(&old);
-        assert_eq!(site.project_dir, "/code/site");
-        assert!(site.sftp.is_complete());
-        assert_eq!(site.tasks["texts"].enabled, Some(false));
-        assert!(!site.product_enabled("beta"));
-        assert_eq!(site.workspace(), PathBuf::from("/code"), "products next to the project");
-
         let settled = old.settle();
         assert_eq!(settled.workspace(), PathBuf::from("/code"), "the repository app keeps looking there");
         let json = serde_json::to_value(&settled).unwrap();
-        assert_eq!(json["sftp"]["host"], "h", "kept, so OpenSitePilot can still take it over");
+        assert_eq!(json["sftp"]["host"], "h", "kept, so OpenFTPUpload can still take it over");
     }
 
     #[test]

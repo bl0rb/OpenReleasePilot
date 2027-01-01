@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds dist/<App>-<version>.pkg (Apple silicon) and its .sha256; the package installs <App>.app to
 # /Applications and replaces an installed version (same bundle ID).
-#   scripts/build-pkg.sh [releasepilot|sitepilot]   which app (default: releasepilot)
+#   scripts/build-pkg.sh [releasepilot|ftpupload]   which app (default: releasepilot)
 #   VERSION             app/package version (default: version in the app's tauri.conf.json)
 #   SIGN_IDENTITY       codesign identity (default "-" = ad hoc; "Developer ID Application: …" for release)
 #   INSTALLER_IDENTITY  optional "Developer ID Installer: …" to sign the package
@@ -9,8 +9,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-releasepilot}" in
   releasepilot) DIR=src-tauri; APP_NAME=OpenReleasePilot; PKG_ID=io.github.bl0rb.openreleasepilot.pkg ;;
-  sitepilot) DIR=sitepilot; APP_NAME=OpenSitePilot; PKG_ID=io.github.bl0rb.opensitepilot.pkg ;;
-  *) echo "Unknown app: $1 (releasepilot or sitepilot)" >&2; exit 2 ;;
+  ftpupload) DIR=ftpupload; APP_NAME=OpenFTPUpload; PKG_ID=io.github.bl0rb.openftpupload.pkg ;;
+  *) echo "Unknown app: $1 (releasepilot or ftpupload)" >&2; exit 2 ;;
 esac
 VERSION="${VERSION:-$(node -p "require('./$DIR/tauri.conf.json').version")}"
 IDENTITY="${SIGN_IDENTITY:--}"

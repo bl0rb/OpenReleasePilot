@@ -21,6 +21,18 @@ pub fn agent(timeout: Duration, status_as_error: bool) -> ureq::Agent {
         .into()
 }
 
+/// For downloads of any size: limits connecting and waiting for the answer; the caller sets the
+/// limit for the body per request. Statuses from 400 on are errors.
+pub fn download_agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(30)))
+        .timeout_recv_response(Some(Duration::from_secs(30)))
+        .max_redirects(5)
+        .proxy(None)
+        .build()
+        .into()
+}
+
 /// A URL from the user's config as ureq 2 sent it: surrounding whitespace trimmed, an
 /// internationalized host in punycode, spaces and non-ASCII in path and query percent-encoded.
 /// ureq 3 parses with `http::Uri`, which rejects all of that. Unparsable URLs are handed back
